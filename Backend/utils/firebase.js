@@ -1,13 +1,18 @@
 const admin = require('firebase-admin');
-// const serviceAccount = require('./serviceAccountKey.json'); // Replace with the path to your Firebase service account key
 
-const firebaseCredentials = JSON.parse(process.env.FIREBASE_CREDENTIALS);
+let bucket = null;
 
-admin.initializeApp({
-  credential: admin.credential.cert(firebaseCredentials),
-  storageBucket: 'gs://renify-bd804.appspot.com' // Replace with your Firebase storage bucket URL
-});
+if (process.env.FIREBASE_CREDENTIALS) {
+    if (!admin.apps.length) {
+        const firebaseCredentials = JSON.parse(process.env.FIREBASE_CREDENTIALS);
+        admin.initializeApp({
+            credential: admin.credential.cert(firebaseCredentials),
+            storageBucket: 'gs://renify-bd804.appspot.com',
+        });
+    }
+    bucket = admin.storage().bucket();
+} else {
+    console.warn('FIREBASE_CREDENTIALS is not set; Firebase Storage uploads/deletions are disabled.');
+}
 
-
-const bucket = admin.storage().bucket();
 module.exports = bucket;

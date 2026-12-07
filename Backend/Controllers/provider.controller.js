@@ -3,6 +3,8 @@ const BookingModel = require("../models/bookings.model");
 
 const bcrypt = require('bcrypt');
 const { createToken, cookieOptions } = require("../middleware/auth");
+const { pickAllowedFields } = require("../middleware/validators");
+const { deleteImageByUrl } = require("../utils/storage");
 const bucket = require("../utils/firebase");
 
 // Shared createToken and cookieOptions imported from ../middleware/auth
@@ -105,6 +107,7 @@ const DeleteUser = async (req, res) => {
     }
 
     try {
+        await deleteImageByUrl(user.avatar);
         await providerModel.deleteOne({ _id: req.params.uid });
         res.status(200).json({ message: "User deleted successfully" });
 
@@ -113,17 +116,12 @@ const DeleteUser = async (req, res) => {
     }
 };
 
-
-// delete files from firebase
-async function deleteImage(publicUrl) {
-    const filePath = publicUrl.split(`https://storage.googleapis.com/${bucket.name}/`)[1];
-    await bucket.file(filePath).delete();
-}
+const ALLOWED_PROVIDER_UPDATE_FIELDS = ['name', 'email', 'mobileNumber', 'address', 'documents'];
 
 // in user route file multer setup
 const updateUser = async (req, res) => {
     let publicUrl;
-    let update = { ...req.body };
+    let update = pickAllowedFields(req.body, ALLOWED_PROVIDER_UPDATE_FIELDS);
 
     if (!req.params.uid)
         return res.status(400).json({ err: "user id missing" });
@@ -135,9 +133,7 @@ const updateUser = async (req, res) => {
 
     // deleting previous avatar
     if (user.avatar && req.file) {
-        await deleteImage(user.avatar).catch(err => {
-            console.error("err: ", err);
-        });
+        await deleteImageByUrl(user.avatar);
     }
 
     const uploadFile = async () => {
@@ -170,8 +166,6 @@ const updateUser = async (req, res) => {
 
     try {
         if (publicUrl) update["avatar"] = publicUrl;
-        delete update.role;
-        delete update.password;
 
         const updatedUser = await providerModel.findByIdAndUpdate(req.params.uid, update, { new: true });
         await updatedUser.save();
