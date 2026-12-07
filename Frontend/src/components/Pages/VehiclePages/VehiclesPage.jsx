@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useState } from "react";
+import React, { useCallback, useContext, useEffect, useState } from "react";
 import CarCard from "../../Cards/CarCard";
 import { UserContext } from "../../../context/context";
 import Paginate from "./Pagination code/Pagination";
@@ -23,16 +23,12 @@ const VehiclesPage = () => {
     availability: "all",
   });
 
-  useEffect(() => {
-    fetchVehicles(currentPage, filters);
-  }, [currentPage]);
-
-  const fetchVehicles = async (page, filters) => {
+  const fetchVehicles = useCallback(async (page, activeFilters) => {
     setLoading(true);
     try {
       const query = new URLSearchParams({
         page,
-        ...filters,
+        ...activeFilters,
       }).toString();
 
       const response = await fetch(`${url}/vehicles?${query}`);
@@ -44,7 +40,11 @@ const VehiclesPage = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [url]);
+
+  useEffect(() => {
+    fetchVehicles(currentPage, filters);
+  }, [currentPage, filters, fetchVehicles]);
 
   const handleFilterChange = (e) => {
     const { name, value } = e.target;

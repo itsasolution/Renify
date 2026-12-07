@@ -11,25 +11,25 @@ const MyRides = () => {
   const [loading, setLoading] = useState(true);
   const [activeView, setActiveView] = useState("active");
 
-  const fetchBookings = async () => {
-    setLoading(true);
-    try {
-      const res = await axios.get(`${url}/user/myrides/${user?._id}`);
-      if (res.data) {
-        setBookings(res.data);
-      }
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    if (user) {
-      fetchBookings();
-    }
-  }, [user]);
+    if (!user?._id) return;
+
+    const fetchBookings = async () => {
+      setLoading(true);
+      try {
+        const res = await axios.get(`${url}/user/myrides/${user._id}`);
+        if (res.data) {
+          setBookings(res.data);
+        }
+      } catch (err) {
+        console.error(err);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchBookings();
+  }, [url, user?._id]);
 
   const activeBookings = useMemo(() =>
     bookings.filter((item) => item.status === "Ongoing" || item.status === "Booked"), 

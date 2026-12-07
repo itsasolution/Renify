@@ -18,25 +18,25 @@ export const BookedVehiclePage = () => {
   const { bookingId } = useParams();
   const navigate = useNavigate();
 
-  const findBooking = async () => {
-    try {
-      const res = await axios.get(
-        `${url}/provider/currentBooking/${bookingId}`
-      );
-      if (res) {
-        setBooking(res.data);
-        setVehicle(res.data?.vehicle);
-        setImage(res.data?.vehicle.images[0]);
-      }
-    } catch (err) {
-      console.error(err);
-      toast.error("Error fetching booking details");
-    }
-  };
-
   useEffect(() => {
+    const findBooking = async () => {
+      try {
+        const res = await axios.get(
+          `${url}/provider/currentBooking/${bookingId}`
+        );
+        if (res) {
+          setBooking(res.data);
+          setVehicle(res.data?.vehicle);
+          setImage(res.data?.vehicle.images[0]);
+        }
+      } catch (err) {
+        console.error(err);
+        toast.error("Error fetching booking details");
+      }
+    };
+
     findBooking();
-  }, [bookingId]);
+  }, [url, bookingId]);
 
   // FIX: was axios.get — changed to axios.patch (backend route is now PATCH /complete)
   const complete = () => {

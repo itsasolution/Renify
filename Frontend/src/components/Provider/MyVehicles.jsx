@@ -10,6 +10,8 @@ export const MyVehicles = () => {
 
   // fetch and set myvehicles only
   useEffect(() => {
+    if (!user?._id) return;
+
     axios
       .post(`${url}/provider/my-vehicles`, { uid: user._id })
       .then((res) => {
@@ -19,7 +21,7 @@ export const MyVehicles = () => {
         console.log(err);
       })
       .finally(() => setLoader(false));
-  }, []);
+  }, [url, user?._id, setMyVehicles, setLoader]);
 
   return (
     <>

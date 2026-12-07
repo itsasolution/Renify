@@ -1,4 +1,4 @@
-import React, { useContext, useState, useEffect } from "react";
+import React, { useContext, useState, useEffect, useRef } from "react";
 import { NavLink } from "react-router-dom";
 import { BiHomeSmile } from "react-icons/bi";
 import { LuBike } from "react-icons/lu";
@@ -35,18 +35,18 @@ const MobileNavMenu = () => {
 
   const [active, setActive] = useState(0);
   const [show, setShow] = useState(true);
-  let lastScrollY = window.pageYOffset;
+  const lastScrollY = useRef(window.pageYOffset);
 
   useEffect(() => {
     const handleScroll = () => {
-      if (window.pageYOffset > lastScrollY) {
+      if (window.pageYOffset > lastScrollY.current) {
         // Scroll down
         setShow(false);
       } else {
         // Scroll up
         setShow(true);
       }
-      lastScrollY = window.pageYOffset;
+      lastScrollY.current = window.pageYOffset;
     };
 
     window.addEventListener("scroll", handleScroll);
@@ -54,7 +54,7 @@ const MobileNavMenu = () => {
     return () => {
       window.removeEventListener("scroll", handleScroll);
     };
-  }, [lastScrollY]);
+  }, []);
 
   return (
     <div
