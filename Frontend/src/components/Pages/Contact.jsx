@@ -1,5 +1,5 @@
 import React from "react";
-import { SocialMedia } from "../social media/SocialMedia";
+import { SocialMedia } from "../SocialMedia/SocialMedia";
 import FeedBackForm from "../FormTemplate/FeedBackForm";
 
 export const Contact = () => {

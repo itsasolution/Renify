@@ -8,11 +8,11 @@ import DateTimePicker from "./DateTimePicker";
 import CardSlider from "../../Cards/CardSlider";
 import ImageSection from "./ImageSection";
 import ReviewForm from "./ReviewForm";
-import ModelRed from "../../Helper model/ModelRed";
+import ModelRed from "../../HelperModal/ModelRed";
 import { CircularProgress } from "@mui/material";
 import Reviews from "./Reveiws";
 import VehicleDetailText from "./VehicleDetailText";
-import BookingDetails from "../Booking Pages/BookingDetails";
+import BookingDetails from "../BookingPages/BookingDetails";
 
 export const VehicleDetails = () => {
   const { user, url } = useContext(UserContext);

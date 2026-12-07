@@ -14,7 +14,7 @@ const UpdateForm = ({ user, updateDetails, loader }) => {
       updateInfo["name"] = name;
       has = true;
     }
-    if (number && parseInt(number) !== user.mobileNumber) {
+    if (number && String(number).trim() !== String(user.mobileNumber || "")) {
       has = true;
       updateInfo["mobileNumber"] = number;
     }
