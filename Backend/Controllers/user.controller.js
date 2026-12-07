@@ -1,7 +1,7 @@
 const mongoose = require("mongoose");
 const userModel = require("../models/user.model");
 const bcrypt = require('bcrypt');
-const jwt = require('jsonwebtoken');
+const { createToken, cookieOptions } = require("../middleware/auth");
 const bucket = require("../utils/firebase");
 require("dotenv").config();
 const BookingModel = require("../models/bookings.model");
@@ -10,16 +10,7 @@ const vehiclesModel = require("../models/vehicles.model");
 // Utility function to remove spaces from a string
 const removeSpaces = (str) => str.replace(/\s+/g, '');
 
-// Function to create JWT token
-const createToken = (email) => {
-    return jwt.sign({ email: email }, process.env.SECRET_KEY, { expiresIn: '7d' });
-};
-
-const cookieOptions = {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
-};
+// Shared createToken and cookieOptions imported from ../middleware/auth
 
 // Helper: strip password from user object before sending to client
 const sanitizeUser = (userDoc) => {
@@ -44,10 +35,10 @@ const signup = async (req, res) => {
         const hashedPassword = await bcrypt.hash(password, 10);
         const userdata = await userModel.create({ username, name, email, password: hashedPassword });
 
-        const token = createToken(email);
+        const token = createToken(userdata, 'user');
         res.cookie("token", token, cookieOptions);
 
-        res.status(201).json({ message: "Registration successful!", userdata: sanitizeUser(userdata) });
+        res.status(201).json({ message: "Registration successful!", token, userdata: sanitizeUser(userdata) });
 
     } catch (err) {
         res.status(500).json({ error: err.message });
@@ -77,10 +68,10 @@ const login = async (req, res) => {
             return res.status(401).json({ message: 'Invalid username/email or password' });
         }
 
-        const token = createToken(user.email);
+        const token = createToken(user, 'user');
         res.cookie('token', token, cookieOptions);
 
-        res.status(200).json({ message: 'Login successful', userdata: sanitizeUser(user) });
+        res.status(200).json({ message: 'Login successful', token, userdata: sanitizeUser(user) });
     } catch (error) {
         res.status(500).json({ error: error.message });
     }
@@ -175,7 +166,11 @@ const updateUser = async (req, res) => {
 // BOOKING SECTION
 
 const bookVehicle = async (req, res) => {
-    const { id, userId, bookingDate, journeyTime, passCode, cost, startDate, endDate } = req.body;
+    const { id, userId: requestedUserId, bookingDate, journeyTime, passCode, cost, startDate, endDate } = req.body;
+    if (requestedUserId && requestedUserId !== req.user.id && req.user.role !== 'admin') {
+        return res.status(403).json({ message: 'Access denied. Cannot book on behalf of another user.' });
+    }
+    const userId = req.user.role === 'admin' && requestedUserId ? requestedUserId : req.user.id;
     const session = await mongoose.startSession();
 
     try {
@@ -270,7 +265,11 @@ const myrides = async (req, res) => {
 
 // FindBooking User for current vehicle
 const checkUserBooking = async (req, res) => {
-    const { uid, vid } = req.body;
+    const { uid: requestedUid, vid } = req.body;
+    if (requestedUid && requestedUid !== req.user.id && req.user.role !== 'admin') {
+        return res.status(403).json({ message: 'Access denied.' });
+    }
+    const uid = req.user.role === 'admin' && requestedUid ? requestedUid : req.user.id;
 
     try {
         const booking = await BookingModel.findOne({
@@ -292,6 +291,23 @@ const checkUserBooking = async (req, res) => {
 const cancelBooking = async (req, res) => {
     if (!req.params.bookingId) {
         return res.status(400).json({ message: "Booking id missing" });
+    }
+
+    try {
+        const existingBooking = await BookingModel.findById(req.params.bookingId).select('user provider');
+        if (!existingBooking) {
+            return res.status(404).json({ message: "Booking not found" });
+        }
+
+        const isOwner =
+            existingBooking.user?.toString() === req.user.id ||
+            existingBooking.provider?.toString() === req.user.id ||
+            req.user.role === 'admin';
+        if (!isOwner) {
+            return res.status(403).json({ message: "Access denied. You cannot cancel this booking." });
+        }
+    } catch (err) {
+        return res.status(500).json({ error: err.message });
     }
 
     const session = await mongoose.startSession();

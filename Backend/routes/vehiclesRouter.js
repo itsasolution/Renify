@@ -9,9 +9,9 @@ const { verifyToken } = require('../middleware/auth');
 router.get("/", paginate, filterVehicle);
 router.get("/getAllVehicles", getAllVehicles);
 router.get("/findvehicle/:vid", findvehicle);
-router.get("/recentBooking/:bookingId", recentBooking);
 
 // --- Protected routes ---
+router.get("/recentBooking/:bookingId", verifyToken, recentBooking);
 router.post("/addreview/:vid", verifyToken, addReview);
 
 // FIX: was POST for update — changed to PATCH (partial update semantics)

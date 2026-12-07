@@ -13,6 +13,10 @@ const startRide = async (req, res) => {
             return res.status(404).json({ message: "Booking not found" });
         }
 
+        if (booking.provider?.toString() !== req.user.id && req.user.role !== 'admin') {
+            return res.status(403).json({ message: "Access denied. Only the vehicle provider can start this ride." });
+        }
+
         booking.status = "Ongoing";
         await booking.save();
         res.status(200).json(booking);
@@ -33,6 +37,10 @@ const completeRide = async (req, res) => {
         const booking = await BookingModel.findById(bookingId).populate("vehicle");
         if (!booking) {
             return res.status(404).json({ message: "Booking not found" });
+        }
+
+        if (booking.provider?.toString() !== req.user.id && req.user.role !== 'admin') {
+            return res.status(403).json({ message: "Access denied. Only the vehicle provider can complete this ride." });
         }
 
         booking.status = "Completed";
@@ -56,6 +64,15 @@ const recentBooking = async (req, res) => {
         if (!booking) {
             return res.status(404).json({ message: "No bookings found" });
         }
+
+        const isOwner =
+            booking.user?._id?.toString() === req.user.id ||
+            booking.provider?._id?.toString() === req.user.id ||
+            req.user.role === 'admin';
+        if (!isOwner) {
+            return res.status(403).json({ message: "Access denied. You do not own this booking." });
+        }
+
         res.status(200).json(booking);
 
     } catch (err) {

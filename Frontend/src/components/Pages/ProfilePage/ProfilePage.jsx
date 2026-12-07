@@ -9,7 +9,7 @@ import { motion } from "framer-motion";
 
 const ProfilePage = () => {
   const [loader, setloader] = useState(false);
-  const { user, setUser, url } = useContext(UserContext);
+  const { user, setUser, clearSession, url } = useContext(UserContext);
   const navigate = useNavigate();
   let ROUTE = user?.role;
 
@@ -17,8 +17,8 @@ const ProfilePage = () => {
     axios
       .delete(`${url}/${ROUTE}/id/${user?._id}`)
       .then((res) => {
-        setUser(null);
-        toast.success(res?.data);
+        clearSession();
+        toast.success(res?.data?.message || "Account deleted");
         navigate("/");
       })
       .catch((err) => {
@@ -59,13 +59,13 @@ const ProfilePage = () => {
   const logout = async () => {
     try {
       let res = await axios.get(`${url}/user/logout`);
+      clearSession();
       if (res.data) {
-        localStorage.removeItem("userdata");
-        setUser("");
         toast.success(res.data.message);
-        navigate("/");
       }
+      navigate("/");
     } catch (err) {
+      clearSession();
       console.error(err);
     }
   };

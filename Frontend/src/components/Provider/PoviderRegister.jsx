@@ -6,7 +6,7 @@ import toast from "react-hot-toast";
 import FormTemplate from "../FormTemplate/FormTemplate";
 
 export const ProviderRegister = () => {
-  const { setUser, url } = useContext(UserContext);
+  const { saveSession, url } = useContext(UserContext);
   const fields = ["Username", "Name", "Email", "Password", "Address","Contact"];
 
   const navigate = useNavigate();
@@ -28,10 +28,9 @@ export const ProviderRegister = () => {
       const res = await axios.post(`${url}/provider/sign-up`, providerInfo);
 
       console.log(res.data);
-      if (res.data) {
-        setUser({ ...res.data.userdata });
+      if (res.data?.userdata) {
+        saveSession(res.data.userdata, res.data.token);
         toast.success("Registration Successfull");
-        localStorage.setItem("userdata", JSON.stringify(res.data.userdata));
         navigate("/");
       }
     } catch (err) {

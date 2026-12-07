@@ -1,19 +1,22 @@
-import React from "react";
+import React, { useContext } from "react";
 import axios from "axios";
 import toast from "react-hot-toast";
 import { Link } from "react-router-dom";
+import { UserContext } from "../../context/context";
 
 const ProfileContainer = ({ url, setUser, user }) => {
+  const { clearSession } = useContext(UserContext);
+
   const logout = async () => {
     try {
       let res = await axios.get(`${url}/user/logout`);
+      clearSession();
       if (res.data) {
-        localStorage.removeItem("userdata");
-        setUser(null);
         toast.success(res.data.message);
         window.location.reload();
       }
     } catch (err) {
+      clearSession();
       console.log(err);
     }
   };

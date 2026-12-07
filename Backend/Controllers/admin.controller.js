@@ -1,5 +1,5 @@
 const bcrypt = require('bcrypt');
-const jwt = require('jsonwebtoken');
+const { createToken, cookieOptions } = require('../middleware/auth');
 const userModel = require('../models/user.model');
 const providerModel = require('../models/provider.model');
 const vehiclesModel = require('../models/vehicles.model');
@@ -7,15 +7,7 @@ const BookingModel = require('../models/bookings.model');
 
 const removeSpaces = (str) => str.replace(/\s+/g, '');
 
-const createToken = (email) => {
-    return jwt.sign({ email }, process.env.SECRET_KEY, { expiresIn: '7d' });
-};
-
-const cookieOptions = {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
-};
+// Shared createToken and cookieOptions imported from ../middleware/auth
 
 const sanitizeDoc = (doc) => {
     const obj = doc.toObject ? doc.toObject() : { ...doc };
@@ -51,11 +43,12 @@ const adminLogin = async (req, res) => {
             return res.status(401).json({ message: 'Invalid credentials' });
         }
 
-        const token = createToken(user.email);
+        const token = createToken(user, 'admin');
         res.cookie('token', token, cookieOptions);
 
         return res.status(200).json({
             message: 'Admin login successful',
+            token,
             userdata: sanitizeDoc(user),
         });
     } catch (err) {

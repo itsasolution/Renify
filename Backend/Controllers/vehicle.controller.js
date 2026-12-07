@@ -105,10 +105,20 @@ const updateVehicle = async (req, res) => {
         return res.status(400).json({ message: "Vehicle ID required" });
     }
     try {
-        const vehicle = await vehiclesModel.findByIdAndUpdate(req.params.id, { ...req.body }, { new: true })?.populate('providerId');
-        if (!vehicle) {
+        const existing = await vehiclesModel.findById(req.params.id);
+        if (!existing) {
             return res.status(404).json({ message: "Vehicle Not found !" });
         }
+        if (existing.providerId?.toString() !== req.user.id && req.user.role !== 'admin') {
+            return res.status(403).json({ message: "Access denied. You do not own this vehicle." });
+        }
+
+        const updateData = { ...req.body };
+        delete updateData.providerId;
+        delete updateData.bookings;
+        delete updateData.reviews;
+
+        const vehicle = await vehiclesModel.findByIdAndUpdate(req.params.id, updateData, { new: true }).populate('providerId');
         res.status(200).json(vehicle);
 
     } catch (err) {
@@ -121,10 +131,15 @@ const deleteVehicle = async (req, res) => {
         return res.status(400).json({ message: "Vehicle ID required" });
     }
     try {
-        const vehicle = await vehiclesModel.findByIdAndDelete(req.params.id);
-        if (!vehicle) {
+        const existing = await vehiclesModel.findById(req.params.id);
+        if (!existing) {
             return res.status(404).json({ message: "Vehicle Not found !" });
         }
+        if (existing.providerId?.toString() !== req.user.id && req.user.role !== 'admin') {
+            return res.status(403).json({ message: "Access denied. You do not own this vehicle." });
+        }
+
+        await vehiclesModel.findByIdAndDelete(req.params.id);
         res.status(200).json({ message: "Deleted Successfully" });
 
     } catch (err) {

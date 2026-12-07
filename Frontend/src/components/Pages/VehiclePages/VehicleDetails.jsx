@@ -38,9 +38,11 @@ export const VehicleDetails = () => {
         toast.error(err?.response?.data);
       });
 
-    // booking status
-    CheckBookingOfUser();
-  }, [id]);
+    // Only fetch active booking when a customer is signed in
+    if (user?._id && user?.role === "user") {
+      CheckBookingOfUser();
+    }
+  }, [id, user?._id, user?.role]);
 
   // booking status
   const CheckBookingOfUser = () => {

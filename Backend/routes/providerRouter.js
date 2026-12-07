@@ -3,27 +3,27 @@ const { signup, login, myVehicles, updateUser, DeleteUser, currentBooking } = re
 const upload = require('../utils/multer');
 const { findProviderBooking, startRide, completeRide } = require('../Controllers/booking.controller');
 const { cancelBooking } = require('../Controllers/user.controller');
-const { verifyToken } = require('../middleware/auth');
+const { verifyToken, requireRole, requireSelfOrAdmin, cookieOptions } = require('../middleware/auth');
 const router = express.Router();
 
 // --- Auth Routes (public) ---
 router.post('/sign-up', signup);
 router.post("/login", login);
 router.get("/logout", async (req, res) => {
-    res.clearCookie("token");
+    res.clearCookie("token", cookieOptions);
     res.status(200).json({ message: 'Logged out successfully' });
 });
 
-// --- Provider Profile (protected) ---
+// --- Provider Profile (protected + owner-only) ---
 router.route('/id/:uid')
-    .delete(verifyToken, DeleteUser)
-    .patch(verifyToken, upload.single('avatar'), updateUser);
+    .delete(verifyToken, requireSelfOrAdmin('uid', ['provider']), DeleteUser)
+    .patch(verifyToken, requireSelfOrAdmin('uid', ['provider']), upload.single('avatar'), updateUser);
 
-// --- Vehicles (protected) ---
-router.post("/my-vehicles", verifyToken, myVehicles);
+// --- Vehicles (protected + owner-only) ---
+router.post("/my-vehicles", verifyToken, requireRole('provider', 'admin'), myVehicles);
 
-// --- Bookings (protected) ---
-router.get("/find-bookings/:providerId", verifyToken, findProviderBooking);
+// --- Bookings (protected + owner-only) ---
+router.get("/find-bookings/:providerId", verifyToken, requireSelfOrAdmin('providerId', ['provider']), findProviderBooking);
 router.get('/currentBooking/:bookingId', verifyToken, currentBooking);
 
 // FIX: was GET — changed to PATCH (mutates booking status)

@@ -9,7 +9,7 @@ import { IoMdEyeOff } from "react-icons/io";
 import CircularProgress from "@mui/material/CircularProgress";
 
 export const AdminLogin = () => {
-  const { user, setUser, url } = useContext(UserContext);
+  const { user, saveSession, url } = useContext(UserContext);
   const navigate = useNavigate();
   const [showPassword, setShowPassword] = useState(false);
 
@@ -36,8 +36,7 @@ export const AdminLogin = () => {
 
       if (res.data?.userdata) {
         toast.success("Admin login successful!");
-        setUser({ ...res.data.userdata });
-        localStorage.setItem("userdata", JSON.stringify(res.data.userdata));
+        saveSession(res.data.userdata, res.data.token);
         navigate("/admin/dashboard", { replace: true });
       }
     } catch (err) {
