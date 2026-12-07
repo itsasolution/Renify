@@ -15,6 +15,9 @@ import BookedVehiclePage from "./components/Pages/BookingPages/BookedVehiclePage
 import MyRides from "./components/Pages/MyRides";
 import RecentBookingDetails from "./components/Pages/BookingPages/RecentBookingDetails";
 import ProviderBookingsPage from "./components/Pages/BookingPages/ProviderBookingsPage";
+import AdminLogin from "./components/AdminComponents/AdminLogin";
+import AdminDashboard from "./components/AdminComponents/AdminDashboard";
+import PageNotFound from "./PageNotFound";
 
 const ProtectedRoute = ({ user, allowedRoles, redirectTo = "/user-login", children }) => {
   if (!user) {
@@ -48,6 +51,21 @@ const AppRoutes = ({ user }) => {
           <Route path="/contact" element={<Contact />} />
           <Route path="/vehicles/:vtype" element={<VehiclesPage />} />
           <Route path="/vehicledetails/:id" element={<VehicleDetails />} />
+
+          {/* Admin routes */}
+          <Route path="/admin" element={<AdminLogin />} />
+          <Route
+            path="/admin/dashboard"
+            element={
+              <ProtectedRoute
+                user={user}
+                allowedRoles={["admin"]}
+                redirectTo="/admin"
+              >
+                <AdminDashboard />
+              </ProtectedRoute>
+            }
+          />
 
           {/* Authenticated user & provider routes */}
           <Route
@@ -138,6 +156,8 @@ const AppRoutes = ({ user }) => {
               </ProtectedRoute>
             }
           />
+
+          <Route path="*" element={<PageNotFound />} />
         </Routes>
       </div>
     </>

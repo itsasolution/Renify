@@ -122,6 +122,8 @@ const updateUser = async (req, res) => {
 
     let publicUrl;
     let update = { ...req.body };
+    delete update.role;
+    delete update.password;
 
     if (user.avatar && req.file) {
         await deleteImage(user.avatar).catch(err => {

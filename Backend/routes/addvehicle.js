@@ -5,6 +5,7 @@ const providerModel = require("../models/provider.model");
 const sharp = require('sharp');
 const bucket = require("../utils/firebase");
 const vehiclesModel = require('../models/vehicles.model');
+const { verifyToken } = require('../middleware/auth');
 
 // Memory storage — files are processed in-memory and uploaded directly to Firebase
 const upload = multer({
@@ -13,7 +14,7 @@ const upload = multer({
 }).array('images', 10);
 
 // POST /addvehicle
-router.post('/', (req, res) => {
+router.post('/', verifyToken, (req, res) => {
     upload(req, res, async (err) => {
         if (err) {
             return res.status(400).json({ message: err.message });

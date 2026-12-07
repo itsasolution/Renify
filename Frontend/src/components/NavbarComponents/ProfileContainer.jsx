@@ -2,11 +2,11 @@ import React from "react";
 import axios from "axios";
 import toast from "react-hot-toast";
 import { Link } from "react-router-dom";
+
 const ProfileContainer = ({ url, setUser, user }) => {
   const logout = async () => {
     try {
       let res = await axios.get(`${url}/user/logout`);
-      // let res = await axios.get("http://localhost:4000/provider/logout");
       if (res.data) {
         localStorage.removeItem("userdata");
         setUser(null);
@@ -17,6 +17,7 @@ const ProfileContainer = ({ url, setUser, user }) => {
       console.log(err);
     }
   };
+
   return (
     <div className="dropdown dropdown-end ">
       {/* profile img */}
@@ -82,6 +83,24 @@ const ProfileContainer = ({ url, setUser, user }) => {
             Provider Login
           </Link>
         </li>
+        {user?.role === "admin" ? (
+          <li>
+            <Link
+              to={"/admin/dashboard"}
+              className="py-1.5 font-semibold text-cyan-600 dark:text-cyan-400"
+            >
+              Admin Dashboard
+            </Link>
+          </li>
+        ) : (
+          !user && (
+            <li>
+              <Link to={"/admin"} className="py-1.5">
+                Admin Login
+              </Link>
+            </li>
+          )
+        )}
       </ul>
     </div>
   );

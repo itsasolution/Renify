@@ -1,4 +1,5 @@
 const jwt = require('jsonwebtoken');
+const userModel = require('../models/user.model');
 
 /**
  * Middleware: verifyToken
@@ -9,13 +10,11 @@ const jwt = require('jsonwebtoken');
 const verifyToken = (req, res, next) => {
     let token;
 
-    // 1. Try Authorization header first (stateless clients / mobile)
     const authHeader = req.headers['authorization'];
     if (authHeader && authHeader.startsWith('Bearer ')) {
         token = authHeader.split(' ')[1];
     }
 
-    // 2. Fall back to httpOnly cookie (browser clients)
     if (!token && req.cookies && req.cookies.token) {
         token = req.cookies.token;
     }
@@ -26,11 +25,33 @@ const verifyToken = (req, res, next) => {
 
     try {
         const decoded = jwt.verify(token, process.env.SECRET_KEY);
-        req.user = decoded; // { email, iat, exp }
+        req.user = decoded;
         next();
     } catch (err) {
         return res.status(401).json({ message: 'Invalid or expired token.' });
     }
 };
 
-module.exports = { verifyToken };
+/**
+ * Middleware: requireAdmin
+ * Must run after verifyToken. Confirms the authenticated user has role === 'admin'.
+ */
+const requireAdmin = async (req, res, next) => {
+    try {
+        if (!req.user || !req.user.email) {
+            return res.status(401).json({ message: 'Authentication required.' });
+        }
+
+        const adminUser = await userModel.findOne({ email: req.user.email }).select('_id email role');
+        if (!adminUser || adminUser.role !== 'admin') {
+            return res.status(403).json({ message: 'Access denied. Admin privileges required.' });
+        }
+
+        req.adminUser = adminUser;
+        next();
+    } catch (err) {
+        return res.status(500).json({ error: err.message });
+    }
+};
+
+module.exports = { verifyToken, requireAdmin };
