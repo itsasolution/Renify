@@ -1,33 +1,18 @@
 var express = require('express');
 var router = express.Router();
-var vehilclesRouter = require('./vehilclesRouter');
+
+var vehiclesRouter = require('./vehiclesRouter');
 var providerRouter = require('./providerRouter');
 var userRouter = require('./userRouter');
-var addVehicles = require('./ADDVEHICLES');
+var addVehicleRouter = require('./addvehicle');
 
-const { default: mongoose } = require('mongoose');
-
-let Mongourl = process.env.mongoUrl;
-
-mongoose.connect(Mongourl).then(() =>
-    console.log("DB connection success")
-).catch(err => {
-    console.log("dataBase error" + err)
-})
-
-
-router.use("/user", userRouter)
-router.use('/vehicles', vehilclesRouter);
+router.use("/user", userRouter);
+router.use('/vehicles', vehiclesRouter);
 router.use('/provider', providerRouter);
-// router.use('/addvehicle', addVehicle);
-router.use('/ADDVEHICLES', addVehicles);
-
+router.use('/addvehicle', addVehicleRouter);
 
 router.get("/", (req, res) => {
-    res.status(200).send("Everthing is working fine...")
-})
+    res.status(200).json({ message: "Renify API is running" });
+});
 
 module.exports = router;
-
-
-
