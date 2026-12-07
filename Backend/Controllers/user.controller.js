@@ -2,6 +2,8 @@ const mongoose = require("mongoose");
 const userModel = require("../models/user.model");
 const bcrypt = require('bcrypt');
 const { createToken, cookieOptions } = require("../middleware/auth");
+const { pickAllowedFields } = require("../middleware/validators");
+const { deleteImageByUrl } = require("../utils/storage");
 const bucket = require("../utils/firebase");
 require("dotenv").config();
 const BookingModel = require("../models/bookings.model");
@@ -87,6 +89,7 @@ const DeleteUser = async (req, res) => {
     }
 
     try {
+        await deleteImageByUrl(user.avatar);
         await userModel.deleteOne({ _id: req.params.uid });
         res.status(200).json({ message: "User deleted successfully" });
 
@@ -95,11 +98,7 @@ const DeleteUser = async (req, res) => {
     }
 };
 
-// delete files from firebase
-async function deleteImage(publicUrl) {
-    const filePath = publicUrl.split(`https://storage.googleapis.com/${bucket.name}/`)[1];
-    await bucket.file(filePath).delete();
-}
+const ALLOWED_USER_UPDATE_FIELDS = ['name', 'email', 'mobileNumber', 'address', 'documents'];
 
 // in user route file multer setup
 const updateUser = async (req, res) => {
@@ -112,14 +111,10 @@ const updateUser = async (req, res) => {
     }
 
     let publicUrl;
-    let update = { ...req.body };
-    delete update.role;
-    delete update.password;
+    let update = pickAllowedFields(req.body, ALLOWED_USER_UPDATE_FIELDS);
 
     if (user.avatar && req.file) {
-        await deleteImage(user.avatar).catch(err => {
-            console.log("err: ", err);
-        });
+        await deleteImageByUrl(user.avatar);
     }
 
     const uploadFile = async () => {

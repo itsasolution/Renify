@@ -8,8 +8,12 @@ require('dotenv').config();
 const connectDB = require('./config/db');
 var indexRouter = require('./routes/index');
 const cors = require('cors');
+const helmet = require('helmet');
 
 var app = express();
+
+app.set('trust proxy', 1);
+app.use(helmet());
 
 // Connect to MongoDB once at startup — not inside a route file
 connectDB();

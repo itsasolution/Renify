@@ -1,6 +1,8 @@
 const express = require('express');
 const router = express.Router();
 const { verifyToken, requireAdmin } = require('../middleware/auth');
+const { authLimiter } = require('../middleware/rateLimit');
+const { validateLogin } = require('../middleware/validators');
 const {
     adminLogin,
     getDashboardStats,
@@ -16,7 +18,7 @@ const {
 } = require('../Controllers/admin.controller');
 
 // Public admin auth endpoint
-router.post('/login', adminLogin);
+router.post('/login', authLimiter, validateLogin, adminLogin);
 
 // All routes below require a valid JWT AND role === 'admin'
 router.use(verifyToken, requireAdmin);

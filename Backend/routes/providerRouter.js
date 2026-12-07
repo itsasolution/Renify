@@ -4,11 +4,13 @@ const upload = require('../utils/multer');
 const { findProviderBooking, startRide, completeRide } = require('../Controllers/booking.controller');
 const { cancelBooking } = require('../Controllers/user.controller');
 const { verifyToken, requireRole, requireSelfOrAdmin, cookieOptions } = require('../middleware/auth');
+const { authLimiter } = require('../middleware/rateLimit');
+const { validateProviderSignup, validateLogin } = require('../middleware/validators');
 const router = express.Router();
 
 // --- Auth Routes (public) ---
-router.post('/sign-up', signup);
-router.post("/login", login);
+router.post('/sign-up', authLimiter, validateProviderSignup, signup);
+router.post("/login", authLimiter, validateLogin, login);
 router.get("/logout", async (req, res) => {
     res.clearCookie("token", cookieOptions);
     res.status(200).json({ message: 'Logged out successfully' });

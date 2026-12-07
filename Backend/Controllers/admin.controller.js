@@ -1,5 +1,6 @@
 const bcrypt = require('bcrypt');
 const { createToken, cookieOptions } = require('../middleware/auth');
+const { deleteImageByUrl } = require('../utils/storage');
 const userModel = require('../models/user.model');
 const providerModel = require('../models/provider.model');
 const vehiclesModel = require('../models/vehicles.model');
@@ -122,6 +123,7 @@ const deleteUserByAdmin = async (req, res) => {
             return res.status(404).json({ message: 'User not found' });
         }
 
+        await deleteImageByUrl(user.avatar);
         return res.status(200).json({ message: 'User deleted successfully' });
     } catch (err) {
         return res.status(500).json({ error: err.message });
@@ -148,6 +150,10 @@ const deleteProviderByAdmin = async (req, res) => {
         if (!provider) {
             return res.status(404).json({ message: 'Provider not found' });
         }
+
+        const providerVehicles = await vehiclesModel.find({ providerId: provider._id }).select('images');
+        const imageUrls = providerVehicles.flatMap((v) => v.images || []);
+        await Promise.allSettled([deleteImageByUrl(provider.avatar), ...imageUrls.map(deleteImageByUrl)]);
 
         await vehiclesModel.deleteMany({ providerId: provider._id });
         return res.status(200).json({ message: 'Provider and associated vehicles deleted' });
@@ -196,6 +202,7 @@ const deleteVehicleByAdmin = async (req, res) => {
             return res.status(404).json({ message: 'Vehicle not found' });
         }
 
+        await Promise.allSettled((vehicle.images || []).map(deleteImageByUrl));
         await providerModel.findByIdAndUpdate(vehicle.providerId, {
             $pull: { vehicles: vehicle._id },
         });

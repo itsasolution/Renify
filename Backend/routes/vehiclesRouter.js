@@ -4,6 +4,7 @@ const router = express.Router();
 const { findvehicle, addReview, paginate, filterVehicle, updateVehicle, deleteVehicle, getAllVehicles } = require("../Controllers/vehicle.controller");
 const { recentBooking } = require('../Controllers/booking.controller');
 const { verifyToken } = require('../middleware/auth');
+const { validateReview, validateVehicleUpdate } = require('../middleware/validators');
 
 // --- Public routes ---
 router.get("/", paginate, filterVehicle);
@@ -12,10 +13,10 @@ router.get("/findvehicle/:vid", findvehicle);
 
 // --- Protected routes ---
 router.get("/recentBooking/:bookingId", verifyToken, recentBooking);
-router.post("/addreview/:vid", verifyToken, addReview);
+router.post("/addreview/:vid", verifyToken, validateReview, addReview);
 
 // FIX: was POST for update — changed to PATCH (partial update semantics)
-router.patch("/update/:id", verifyToken, updateVehicle);
+router.patch("/update/:id", verifyToken, validateVehicleUpdate, updateVehicle);
 router.delete("/:id", verifyToken, deleteVehicle);
 
 module.exports = router;

@@ -1,5 +1,8 @@
 const vehiclesModel = require("../models/vehicles.model");
 const VehicleModel = require("../models/vehicles.model");
+const providerModel = require("../models/provider.model");
+const { pickAllowedFields } = require("../middleware/validators");
+const { deleteImageByUrl } = require("../utils/storage");
 
 
 const getAllVehicles = async (req, res) => {
@@ -100,6 +103,18 @@ const paginate = async (req, res, next) => {
 };
 
 
+const ALLOWED_VEHICLE_UPDATE_FIELDS = [
+    'type',
+    'brand',
+    'model',
+    'registrationNumber',
+    'rentPerDay',
+    'rentPerHour',
+    'location',
+    'city',
+    'availability',
+];
+
 const updateVehicle = async (req, res) => {
     if (!req.params.id) {
         return res.status(400).json({ message: "Vehicle ID required" });
@@ -113,10 +128,7 @@ const updateVehicle = async (req, res) => {
             return res.status(403).json({ message: "Access denied. You do not own this vehicle." });
         }
 
-        const updateData = { ...req.body };
-        delete updateData.providerId;
-        delete updateData.bookings;
-        delete updateData.reviews;
+        const updateData = pickAllowedFields(req.body, ALLOWED_VEHICLE_UPDATE_FIELDS);
 
         const vehicle = await vehiclesModel.findByIdAndUpdate(req.params.id, updateData, { new: true }).populate('providerId');
         res.status(200).json(vehicle);
@@ -139,6 +151,10 @@ const deleteVehicle = async (req, res) => {
             return res.status(403).json({ message: "Access denied. You do not own this vehicle." });
         }
 
+        await Promise.allSettled((existing.images || []).map(deleteImageByUrl));
+        await providerModel.findByIdAndUpdate(existing.providerId, {
+            $pull: { vehicles: existing._id },
+        });
         await vehiclesModel.findByIdAndDelete(req.params.id);
         res.status(200).json({ message: "Deleted Successfully" });
 
