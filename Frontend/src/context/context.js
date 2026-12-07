@@ -1,5 +1,6 @@
-import React, { createContext, useCallback, useState } from 'react';
+import React, { createContext, useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
+import toast from 'react-hot-toast';
 
 // Support cookie auth (custom domains) and Bearer token auth (cross-origin deployments)
 axios.defaults.withCredentials = true;
@@ -52,6 +53,28 @@ export const UserContextProvider = ({ children }) => {
         setUser(null);
         setMyVehicles([]);
     }, []);
+
+    // Automatically clear stale auth state if a protected API returns 401
+    useEffect(() => {
+        const interceptorId = axios.interceptors.response.use(
+            (response) => response,
+            (error) => {
+                const status = error.response?.status;
+                const requestUrl = error.config?.url || '';
+                const isAuthEndpoint =
+                    requestUrl.includes('/login') || requestUrl.includes('/sign-up');
+
+                if (status === 401 && !isAuthEndpoint && (localStorage.getItem('token') || localStorage.getItem('userdata'))) {
+                    clearSession();
+                    toast.error('Session expired. Please sign in again.', { id: 'session-expired' });
+                }
+
+                return Promise.reject(error);
+            }
+        );
+
+        return () => axios.interceptors.response.eject(interceptorId);
+    }, [clearSession]);
 
     return (
         <UserContext.Provider

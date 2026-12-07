@@ -15,8 +15,10 @@ var app = express();
 app.set('trust proxy', 1);
 app.use(helmet());
 
-// Connect to MongoDB once at startup — not inside a route file
-connectDB();
+// Connect to MongoDB once at startup — not during isolated unit tests
+if (process.env.NODE_ENV !== 'test') {
+    connectDB();
+}
 
 // view engine setup
 app.set('views', path.join(__dirname, 'views'));
