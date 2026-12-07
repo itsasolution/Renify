@@ -1,3 +1,4 @@
+const mongoose = require("mongoose");
 const userModel = require("../models/user.model");
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
@@ -6,13 +7,18 @@ require("dotenv").config();
 const BookingModel = require("../models/bookings.model");
 const vehiclesModel = require("../models/vehicles.model");
 
-
 // Utility function to remove spaces from a string
 const removeSpaces = (str) => str.replace(/\s+/g, '');
 
 // Function to create JWT token
 const createToken = (email) => {
     return jwt.sign({ email: email }, process.env.SECRET_KEY, { expiresIn: '7d' });
+};
+
+const cookieOptions = {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
 };
 
 // Helper: strip password from user object before sending to client
@@ -39,7 +45,7 @@ const signup = async (req, res) => {
         const userdata = await userModel.create({ username, name, email, password: hashedPassword });
 
         const token = createToken(email);
-        res.cookie("token", token, { httpOnly: true, secure: true, sameSite: 'none' });
+        res.cookie("token", token, cookieOptions);
 
         res.status(201).json({ message: "Registration successful!", userdata: sanitizeUser(userdata) });
 
@@ -72,7 +78,7 @@ const login = async (req, res) => {
         }
 
         const token = createToken(user.email);
-        res.cookie('token', token, { httpOnly: true, secure: true, sameSite: 'none' });
+        res.cookie('token', token, cookieOptions);
 
         res.status(200).json({ message: 'Login successful', userdata: sanitizeUser(user) });
     } catch (error) {
@@ -98,17 +104,14 @@ const DeleteUser = async (req, res) => {
     }
 };
 
-
 // delete files from firebase
 async function deleteImage(publicUrl) {
     const filePath = publicUrl.split(`https://storage.googleapis.com/${bucket.name}/`)[1];
     await bucket.file(filePath).delete();
 }
 
-
 // in user route file multer setup
 const updateUser = async (req, res) => {
-
     if (!req.params.uid)
         return res.status(400).json({ err: "user id missing" });
 
@@ -167,48 +170,75 @@ const updateUser = async (req, res) => {
     }
 };
 
-
 // BOOKING SECTION
 
 const bookVehicle = async (req, res) => {
     const { id, userId, bookingDate, journeyTime, passCode, cost, startDate, endDate } = req.body;
+    const session = await mongoose.startSession();
 
     try {
-        const vehicle = await vehiclesModel.findById(id);
-        if (!vehicle) {
-            return res.status(404).json({ message: "Vehicle not found" });
-        }
+        let createdBooking;
+        let abortError;
 
-        if (vehicle.availability === false)
-            return res.status(409).json({ message: "Vehicle Not Available" });
+        await session.withTransaction(async () => {
+            const vehicle = await vehiclesModel.findOneAndUpdate(
+                { _id: id, availability: true },
+                { $set: { availability: false } },
+                { new: true, session }
+            );
 
-        const booking = await BookingModel.create({
-            user: userId,
-            vehicle: id,
-            provider: vehicle.providerId,
-            bookingDate, startDate, endDate, journeyTime, cost, passCode
+            if (!vehicle) {
+                const exists = await vehiclesModel.exists({ _id: id }).session(session);
+                abortError = exists
+                    ? { status: 409, message: "Vehicle Not Available" }
+                    : { status: 404, message: "Vehicle not found" };
+                throw new Error(abortError.message);
+            }
+
+            const user = await userModel.findById(userId).session(session);
+            if (!user) {
+                abortError = { status: 404, message: "User not found" };
+                throw new Error(abortError.message);
+            }
+
+            const [booking] = await BookingModel.create([{
+                user: userId,
+                vehicle: id,
+                provider: vehicle.providerId,
+                bookingDate,
+                startDate,
+                endDate,
+                journeyTime,
+                cost,
+                passCode,
+            }], { session });
+
+            vehicle.bookings.push(booking._id);
+            await vehicle.save({ session });
+
+            user.myRides.push(booking._id);
+            await user.save({ session });
+
+            createdBooking = booking;
         });
 
-        vehicle.bookings.push(booking._id);
-        vehicle.availability = false;
-        await vehicle.save();
-
-        const user = await userModel.findById(userId);
-        if (!user) {
-            return res.status(404).json({ message: "User not found" });
+        if (abortError) {
+            return res.status(abortError.status).json({ message: abortError.message });
         }
-        user.myRides.push(booking._id);
-        await user.save();
 
-        booking.provider = vehicle.providerId;
-        await booking.save();
-
-        res.status(201).json({ booking });
+        return res.status(201).json({ booking: createdBooking });
     } catch (err) {
-        res.status(500).json({ error: err.message });
+        if (err.message === "Vehicle Not Available") {
+            return res.status(409).json({ message: err.message });
+        }
+        if (err.message === "Vehicle not found" || err.message === "User not found") {
+            return res.status(404).json({ message: err.message });
+        }
+        return res.status(500).json({ error: err.message });
+    } finally {
+        await session.endSession();
     }
 };
-
 
 const myrides = async (req, res) => {
     if (!req.params.uid)
@@ -257,40 +287,51 @@ const checkUserBooking = async (req, res) => {
     }
 };
 
-
 const cancelBooking = async (req, res) => {
     if (!req.params.bookingId) {
         return res.status(400).json({ message: "Booking id missing" });
     }
-    try {
-        const booking = await BookingModel.findByIdAndDelete(req.params.bookingId);
 
-        if (!booking) {
+    const session = await mongoose.startSession();
+
+    try {
+        let notFound = false;
+
+        await session.withTransaction(async () => {
+            const booking = await BookingModel.findByIdAndDelete(req.params.bookingId, { session });
+
+            if (!booking) {
+                notFound = true;
+                return;
+            }
+
+            await userModel.findByIdAndUpdate(
+                booking.user,
+                { $pull: { myRides: booking._id } },
+                { session }
+            );
+
+            await vehiclesModel.findByIdAndUpdate(
+                booking.vehicle,
+                {
+                    $pull: { bookings: booking._id },
+                    $set: { availability: true },
+                },
+                { session }
+            );
+        });
+
+        if (notFound) {
             return res.status(404).json({ message: "Booking not found" });
         }
 
-        // Remove booking from user's myRides
-        const user = await userModel.findById(booking.user);
-        if (user) {
-            user.myRides.pull(booking._id);
-            await user.save();
-        }
-
-        // Update vehicle's availability
-        const vehicle = await vehiclesModel.findById(booking.vehicle);
-        if (vehicle) {
-            vehicle.bookings.pull(booking._id);
-            vehicle.availability = true;
-            await vehicle.save();
-        }
-
-        res.status(200).json({ message: "Booking cancelled" });
+        return res.status(200).json({ message: "Booking cancelled" });
     } catch (err) {
-        res.status(500).json({ error: err.message });
+        return res.status(500).json({ error: err.message });
+    } finally {
+        await session.endSession();
     }
 };
-
-
 
 module.exports = {
     login, signup, DeleteUser, updateUser, myrides, checkUserBooking, cancelBooking, bookVehicle
