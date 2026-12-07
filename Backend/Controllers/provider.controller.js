@@ -169,6 +169,8 @@ const updateUser = async (req, res) => {
 
     try {
         if (publicUrl) update["avatar"] = publicUrl;
+        delete update.role;
+        delete update.password;
 
         const updatedUser = await providerModel.findByIdAndUpdate(req.params.uid, update, { new: true });
         await updatedUser.save();
