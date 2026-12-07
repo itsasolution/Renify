@@ -1,49 +1,54 @@
 const mongoose = require('mongoose');
-const { Schema } = mongoose
-// const plm = require('passport-local-mongoose')
-
+const { Schema } = mongoose;
 
 const providerSchema = new Schema({
   avatar: String,
   role: {
     type: String,
-    default: "provider"
+    enum: ['provider', 'admin'],
+    default: 'provider',
   },
   username: {
     type: String,
-    unique: true
+    required: true,
+    unique: true,
+    trim: true,
   },
-
   name: {
     type: String,
     required: true,
+    trim: true,
   },
-
   email: {
     type: String,
-    // unique: true,
-    require: true
+    required: true,
+    unique: true,
+    trim: true,
+    lowercase: true,
   },
   password: {
     type: String,
     required: true,
   },
-
   vehicles: [{
     type: Schema.Types.ObjectId,
-    ref: 'Vehicle', // model name
+    ref: 'Vehicle',
   }],
-
   address: String,
-  mobileNumber: Number,
-
+  mobileNumber: {
+    type: String,
+    trim: true,
+  },
   documents: {
-    aadharNumber: Number,
-    licenseNumberPlate: String
-  }
-
+    aadharNumber: {
+      type: String,
+      trim: true,
+    },
+    licenseNumberPlate: {
+      type: String,
+      trim: true,
+    },
+  },
 }, { timestamps: true });
 
-// providerSchema.plugin(plm)
 module.exports = mongoose.model('Provider', providerSchema);
-

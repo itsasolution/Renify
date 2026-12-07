@@ -4,32 +4,33 @@ const BookingSchema = new mongoose.Schema({
     user: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'user',
-        required: true
+        required: true,
+        index: true,
     },
     provider: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'Provider',
-        required: true
+        required: true,
+        index: true,
     },
-    cost:  { type: Number, required: true },
-    passCode:  { type: Number, required: true },
-    journeyTime:  { type: String, required: true },
+    cost: { type: Number, required: true, min: 0 },
+    passCode: { type: Number, required: true },
+    journeyTime: { type: String, required: true },
     vehicle: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'Vehicle',
-        required: true
+        required: true,
+        index: true,
     },
-
     bookingDate: { type: Date, required: true },
     startDate: { type: Date, required: true },
     endDate: { type: Date, required: true },
     status: {
         type: String,
-        enum: ['Booked', 'Completed', "Ongoing"], default: 'Booked'
-    }
-});
+        enum: ['Booked', 'Completed', 'Ongoing'],
+        default: 'Booked',
+        index: true,
+    },
+}, { timestamps: true });
 
-const Booking = mongoose.model('Booking', BookingSchema);
-mongoose.models.Booking
-
-module.exports = Booking;
+module.exports = mongoose.models.Booking || mongoose.model('Booking', BookingSchema);
