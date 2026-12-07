@@ -9,7 +9,7 @@ import ImageSection from "../Pages/VehiclePages/ImageSection";
 import Reviews from "../Pages/VehiclePages/Reveiws";
 import VehicleDetailText from "../Pages/VehiclePages/VehicleDetailText";
 import { useNavigate } from "react-router-dom";
-import ModelRed from "../Helper model/ModelRed";
+import ModelRed from "../HelperModal/ModelRed";
 
 export const VehicleEdit = () => {
   const { url } = useContext(UserContext);
@@ -74,7 +74,7 @@ export const VehicleEdit = () => {
     console.log(updatedVehicle);
     setLoader(true);
     axios
-      .post(`${url}/vehicles/update/${id}`, {
+      .patch(`${url}/vehicles/update/${id}`, {
         ...updatedVehicle,
         availability: updatedVehicle.availability === "true",
       })

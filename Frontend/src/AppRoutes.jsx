@@ -8,13 +8,23 @@ import { MyVehicles } from "./components/Provider/MyVehicles";
 import { Contact } from "./components/Pages/Contact";
 import VehiclesPage from "./components/Pages/VehiclePages/VehiclesPage";
 import { VehicleDetails } from "./components/Pages/VehiclePages/VehicleDetails";
-import ProfilePage from "./components/Pages/Profile page/ProfilePage";
-import Examples from "./components/Helper model/Examples";
+import ProfilePage from "./components/Pages/ProfilePage/ProfilePage";
+import Examples from "./components/HelperModal/Examples";
 import { VehicleEdit } from "./components/Provider/VehicleEdit";
-import BookedVehiclePage from "./components/Pages/Booking Pages/BookedVehiclePage";
+import BookedVehiclePage from "./components/Pages/BookingPages/BookedVehiclePage";
 import MyRides from "./components/Pages/MyRides";
-import RecentBookingDetails from "./components/Pages/Booking Pages/RecentBookingDetails";
-import ProviderBookingsPage from "./components/Pages/Booking Pages/ProviderBookingsPage";
+import RecentBookingDetails from "./components/Pages/BookingPages/RecentBookingDetails";
+import ProviderBookingsPage from "./components/Pages/BookingPages/ProviderBookingsPage";
+
+const ProtectedRoute = ({ user, allowedRoles, redirectTo = "/user-login", children }) => {
+  if (!user) {
+    return <Navigate to={redirectTo} replace />;
+  }
+  if (allowedRoles && !allowedRoles.includes(user.role)) {
+    return <Navigate to="/" replace />;
+  }
+  return children;
+};
 
 const AppRoutes = ({ user }) => {
   return (
@@ -35,34 +45,97 @@ const AppRoutes = ({ user }) => {
             element={<LoginPage who={"provider"} />}
           />
           <Route path="/provider-sign-in" element={<ProviderRegister />} />
-          <Route path="/ProviderBookingsPage" element={<ProviderBookingsPage />} />
           <Route path="/contact" element={<Contact />} />
           <Route path="/vehicles/:vtype" element={<VehiclesPage />} />
           <Route path="/vehicledetails/:id" element={<VehicleDetails />} />
-          <Route path="/BookedVehiclePage/:bookingId" element={<BookedVehiclePage />} />
-          <Route
-            path="/recentBookingsDetails/:bookingId"
-            element={<RecentBookingDetails />}
-          />
-          <Route path="/vehicleEdit/:id" element={<VehicleEdit />} />
+
+          {/* Authenticated user & provider routes */}
           <Route
             path="/profile"
-            element={user ? <ProfilePage /> : <Navigate to={"/user-login"} />}
+            element={
+              <ProtectedRoute user={user}>
+                <ProfilePage />
+              </ProtectedRoute>
+            }
           />
           <Route
+            path="/recentBookingsDetails/:bookingId"
+            element={
+              <ProtectedRoute user={user}>
+                <RecentBookingDetails />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* Customer-only routes */}
+          <Route
             path="/myrides"
-            element={user ? <MyRides /> : <Navigate to={"/user-login"} />}
+            element={
+              <ProtectedRoute user={user} allowedRoles={["user"]}>
+                <MyRides />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* Provider-only routes */}
+          <Route
+            path="/ProviderBookingsPage"
+            element={
+              <ProtectedRoute
+                user={user}
+                allowedRoles={["provider"]}
+                redirectTo="/provider-login"
+              >
+                <ProviderBookingsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/BookedVehiclePage/:bookingId"
+            element={
+              <ProtectedRoute
+                user={user}
+                allowedRoles={["provider"]}
+                redirectTo="/provider-login"
+              >
+                <BookedVehiclePage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/vehicleEdit/:id"
+            element={
+              <ProtectedRoute
+                user={user}
+                allowedRoles={["provider"]}
+                redirectTo="/provider-login"
+              >
+                <VehicleEdit />
+              </ProtectedRoute>
+            }
           />
           <Route
             path="/addvehicle"
             element={
-              user ? <AddVehicle /> : <Navigate to={"/provider-login"} />
+              <ProtectedRoute
+                user={user}
+                allowedRoles={["provider"]}
+                redirectTo="/provider-login"
+              >
+                <AddVehicle />
+              </ProtectedRoute>
             }
           />
           <Route
             path="/myvehicles"
             element={
-              user ? <MyVehicles /> : <Navigate to={"/provider-login"} />
+              <ProtectedRoute
+                user={user}
+                allowedRoles={["provider"]}
+                redirectTo="/provider-login"
+              >
+                <MyVehicles />
+              </ProtectedRoute>
             }
           />
         </Routes>

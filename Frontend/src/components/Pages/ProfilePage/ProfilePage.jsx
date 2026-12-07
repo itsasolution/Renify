@@ -3,7 +3,7 @@ import React, { useContext, useState } from "react";
 import { UserContext } from "../../../context/context";
 import toast from "react-hot-toast";
 import { useNavigate } from "react-router-dom";
-import ModelRed from "../../Helper model/ModelRed";
+import ModelRed from "../../HelperModal/ModelRed";
 import UpdateForm from "./UpdateForm";
 import { motion } from "framer-motion";
 

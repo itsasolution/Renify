@@ -5,7 +5,7 @@ import toast from "react-hot-toast";
 import ImageSection from "../VehiclePages/ImageSection";
 import BookingDetails from "./BookingDetails";
 import { UserContext } from "../../../context/context";
-import ModelRed from "../../Helper model/ModelRed";
+import ModelRed from "../../HelperModal/ModelRed";
 import PassCodeModel from "./PassCodeModel";
 import Loader from "../../loader/Loader";
 
