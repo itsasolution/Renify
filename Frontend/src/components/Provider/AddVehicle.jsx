@@ -8,6 +8,7 @@ import { PiMotorcycleFill } from "react-icons/pi";
 import { PiCarProfile } from "react-icons/pi";
 import { IoImageOutline } from "react-icons/io5";
 import { CircularProgress } from "@mui/material";
+
 const AddVehicle = () => {
   const { user, setMyVehicles, url } = useContext(UserContext);
   const {
@@ -18,11 +19,11 @@ const AddVehicle = () => {
   const navigate = useNavigate();
 
   const onSubmit = async (data) => {
-    const formData = new FormData(); // Create a new FormData object
+    const formData = new FormData();
     formData.append("PID", user._id);
 
     for (let i = 0; i < data.images.length; i++) {
-      formData.append("images", data.images[i]); // Add each image to formData
+      formData.append("images", data.images[i]);
     }
     for (let key in data) {
       if (key !== "images") {
@@ -31,26 +32,18 @@ const AddVehicle = () => {
     }
 
     try {
-      const response = await axios.post(
-        // `${url}/addvehicle`,
-        `${url}/ADDVEHICLES`,
-        formData,
-        {
-          headers: {
-            "Content-Type": "multipart/form-data",
-          },
-        }
-      );
+      // FIX: was /ADDVEHICLES (uppercase, non-REST) — now /addvehicle
+      const response = await axios.post(`${url}/addvehicle`, formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
 
-      console.log("Vehicle added successfully:", response.data.newVehicle); // object
       if (response?.data?.newVehicle) {
         setMyVehicles((prevList) => [...prevList, response.data.newVehicle]);
+        toast.success("Vehicle added successfully");
         navigate("/myvehicles");
       }
-
-      toast.success("Vehicle added successfully");
     } catch (error) {
-      if (error.response.data.res) toast.error(error.response.data.res);
+      if (error.response?.data?.res) toast.error(error.response.data.res);
       else toast.error("Error adding vehicle");
       console.error("Error adding vehicle:", error);
     }
@@ -159,7 +152,7 @@ const AddVehicle = () => {
           <p className={errorClass}>{errors.registrationNumber.message}</p>
         )}
       </div>
-      {/* loacation */}
+      {/* location */}
       <div className="relative z-0 w-full mb-5 group">
         <input
           {...register("location", {
@@ -181,14 +174,8 @@ const AddVehicle = () => {
           <input
             {...register("rentPerHour", {
               required: "required",
-              min: {
-                value: 50,
-                message: "Value must be greater than 50",
-              },
-              max: {
-                value: 5000,
-                message: "Value must be less than 10,000",
-              },
+              min: { value: 50, message: "Value must be greater than 50" },
+              max: { value: 5000, message: "Value must be less than 10,000" },
             })}
             type="number"
             min={50}
@@ -197,21 +184,14 @@ const AddVehicle = () => {
             placeholder=""
             required
           />
-
           <label className={labelClass}>Rent Per Hour</label>
         </div>
         <div className="relative z-0 w-full mb-5 group">
           <input
             {...register("rentPerDay", {
               required: "required",
-              min: {
-                value: 200,
-                message: "Value must be greater than 50",
-              },
-              max: {
-                value: 10000,
-                message: "Value must be less than 10,000",
-              },
+              min: { value: 200, message: "Value must be greater than 50" },
+              max: { value: 10000, message: "Value must be less than 10,000" },
             })}
             type="number"
             min={200}

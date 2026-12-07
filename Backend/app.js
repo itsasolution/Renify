@@ -5,15 +5,19 @@ var cookieParser = require('cookie-parser');
 var logger = require('morgan');
 require('dotenv').config();
 
+const connectDB = require('./config/db');
 var indexRouter = require('./routes/index');
 const cors = require('cors');
+
 var app = express();
+
+// Connect to MongoDB once at startup — not inside a route file
+connectDB();
 
 // view engine setup
 app.set('views', path.join(__dirname, 'views'));
 app.set('view engine', 'ejs');
 
-// FIX: single CORS config — was duplicated (open wildcard + restricted)
 const FRONTEND_ORIGIN = process.env.FRONTEND_ORIGIN || 'https://renify.vercel.app';
 app.use(cors({
     origin: FRONTEND_ORIGIN,
@@ -41,7 +45,7 @@ app.use(function (err, req, res, next) {
     res.render('error');
 });
 
-// FIX: only start the server when run directly (not when imported by Vercel serverless)
+// Only bind a port when run directly (not imported by Vercel serverless)
 if (require.main === module) {
     const port = process.env.PORT || 4000;
     app.listen(port, () => {
