@@ -33,4 +33,6 @@ const BookingSchema = new mongoose.Schema({
     },
 }, { timestamps: true });
 
+BookingSchema.index({ vehicle: 1, status: 1, startDate: 1, endDate: 1 });
+
 module.exports = mongoose.models.Booking || mongoose.model('Booking', BookingSchema);

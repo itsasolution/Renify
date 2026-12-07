@@ -84,6 +84,7 @@ export const VehicleDetails = () => {
         })
         .catch((err) => {
           console.error(err);
+          toast.error(err.response?.data?.message || "Unable to book vehicle");
           setLoader(false);
         });
     } else {

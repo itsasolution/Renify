@@ -4,6 +4,7 @@ const bcrypt = require('bcrypt');
 const { createToken, cookieOptions } = require("../middleware/auth");
 const { pickAllowedFields } = require("../middleware/validators");
 const { deleteImageByUrl } = require("../utils/storage");
+const { calculateRentalQuote } = require("../utils/pricing");
 const bucket = require("../utils/firebase");
 require("dotenv").config();
 const BookingModel = require("../models/bookings.model");
@@ -161,7 +162,7 @@ const updateUser = async (req, res) => {
 // BOOKING SECTION
 
 const bookVehicle = async (req, res) => {
-    const { id, userId: requestedUserId, bookingDate, journeyTime, passCode, cost, startDate, endDate } = req.body;
+    const { id, userId: requestedUserId, bookingDate, passCode, startDate, endDate } = req.body;
     if (requestedUserId && requestedUserId !== req.user.id && req.user.role !== 'admin') {
         return res.status(403).json({ message: 'Access denied. Cannot book on behalf of another user.' });
     }
@@ -187,22 +188,42 @@ const bookVehicle = async (req, res) => {
                 throw new Error(abortError.message);
             }
 
+            const quote = calculateRentalQuote(startDate, endDate, vehicle);
+            if (quote.error) {
+                abortError = { status: 400, message: quote.error };
+                throw new Error(abortError.message);
+            }
+
+            const overlappingBooking = await BookingModel.exists({
+                vehicle: id,
+                status: { $in: ['Booked', 'Ongoing'] },
+                startDate: { $lt: quote.endDate },
+                endDate: { $gt: quote.startDate },
+            }).session(session);
+
+            if (overlappingBooking) {
+                abortError = { status: 409, message: "Vehicle is already booked for the selected dates" };
+                throw new Error(abortError.message);
+            }
+
             const user = await userModel.findById(userId).session(session);
             if (!user) {
                 abortError = { status: 404, message: "User not found" };
                 throw new Error(abortError.message);
             }
 
+            const resolvedPassCode = passCode || Math.floor(1000 + Math.random() * 9000);
+
             const [booking] = await BookingModel.create([{
                 user: userId,
                 vehicle: id,
                 provider: vehicle.providerId,
-                bookingDate,
-                startDate,
-                endDate,
-                journeyTime,
-                cost,
-                passCode,
+                bookingDate: bookingDate || new Date(),
+                startDate: quote.startDate,
+                endDate: quote.endDate,
+                journeyTime: quote.journeyTime,
+                cost: quote.cost,
+                passCode: resolvedPassCode,
             }], { session });
 
             vehicle.bookings.push(booking._id);
@@ -220,8 +241,11 @@ const bookVehicle = async (req, res) => {
 
         return res.status(201).json({ booking: createdBooking });
     } catch (err) {
-        if (err.message === "Vehicle Not Available") {
+        if (err.message === "Vehicle Not Available" || err.message === "Vehicle is already booked for the selected dates") {
             return res.status(409).json({ message: err.message });
+        }
+        if (err.message.includes("Rental duration") || err.message.includes("Invalid start or end date")) {
+            return res.status(400).json({ message: err.message });
         }
         if (err.message === "Vehicle not found" || err.message === "User not found") {
             return res.status(404).json({ message: err.message });
