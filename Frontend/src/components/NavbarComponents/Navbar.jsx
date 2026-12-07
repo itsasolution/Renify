@@ -20,9 +20,9 @@ export const Navbar = () => {
 
   // Theme management
   const [theme, setTheme] = useState(localStorage.getItem("theme") || "light");
-  const element = document.documentElement;
 
   useEffect(() => {
+    const element = document.documentElement;
     if (theme === "dark") {
       element.classList.add("dark");
       document.body.classList.add("dark");

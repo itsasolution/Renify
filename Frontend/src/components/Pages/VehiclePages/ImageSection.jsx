@@ -10,8 +10,10 @@ const ImageSection = ({ vehicle, setImage, image }) => {
   };
 
   useEffect(() => {
-    setImage(vehicle?.images[0]);
-  }, []);
+    if (vehicle?.images?.length) {
+      setImage(vehicle.images[0]);
+    }
+  }, [vehicle?.images, setImage]);
 
   const handleMouseMove = (e) => {
     const { left, top, width, height } = e.target.getBoundingClientRect();

@@ -42,21 +42,21 @@ const CardSlider = () => {
     ],
   };
 
-  const getitems = async () => {
-    try {
-      const res = await axios.get(`${url}/vehicles/getAllVehicles`);
-      setVehicles(res.data);
-    } catch (err) {
-      toast.error("Error Fetching Vehicles");
-      console.log("error:", err);
-    } finally {
-      setLoader(false);
-    }
-  };
-
   useEffect(() => {
+    const getitems = async () => {
+      try {
+        const res = await axios.get(`${url}/vehicles/getAllVehicles`);
+        setVehicles(res.data);
+      } catch (err) {
+        toast.error("Error Fetching Vehicles");
+        console.log("error:", err);
+      } finally {
+        setLoader(false);
+      }
+    };
+
     getitems();
-  }, []);
+  }, [url, setLoader]);
 
   return (
     <>

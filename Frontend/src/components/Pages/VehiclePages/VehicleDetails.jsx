@@ -40,21 +40,16 @@ export const VehicleDetails = () => {
 
     // Only fetch active booking when a customer is signed in
     if (user?._id && user?.role === "user") {
-      CheckBookingOfUser();
+      axios
+        .post(`${url}/user/checkBooking`, { uid: user._id, vid: id })
+        .then((res) => {
+          setBooking(res.data.booking);
+        })
+        .catch((err) => {
+          console.error(err);
+        });
     }
-  }, [id, user?._id, user?.role]);
-
-  // booking status
-  const CheckBookingOfUser = () => {
-    axios
-      .post(`${url}/user/checkBooking`, { uid: user?._id, vid: id })
-      .then((res) => {
-        setBooking(res.data.booking);
-      })
-      .catch((err) => {
-        console.error(err);
-      });
-  };
+  }, [id, url, user?._id, user?.role]);
 
   const [dateAndCost, setDateAndCost] = useState(undefined);
 

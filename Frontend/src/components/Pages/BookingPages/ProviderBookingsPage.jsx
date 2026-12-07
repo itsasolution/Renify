@@ -3,7 +3,6 @@ import { UserContext } from "../../../context/context";
 import axios from "axios";
 import Loader2 from "../../loader/Loader2";
 import { Link } from "react-router-dom";
-import CarCard from "../../Cards/CarCard";
 import BookingCard from "./BookingCard";
 
 const ProviderBookingsPage = () => {
@@ -12,22 +11,23 @@ const ProviderBookingsPage = () => {
   const [loading, setLoading] = useState(true);
   const [activeView, setActiveView] = useState("active"); // State to manage the active view
 
-  const fetchBookings = async () => {
-    try {
-      setLoading(true);
-      const res = await axios.get(`${url}/provider/find-bookings/${user._id}`);
-      setBookings(res?.data);
-      console.log(res?.data);
-    } catch (error) {
-      console.error("Error fetching bookings:", error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
+    if (!user?._id) return;
+
+    const fetchBookings = async () => {
+      try {
+        setLoading(true);
+        const res = await axios.get(`${url}/provider/find-bookings/${user._id}`);
+        setBookings(res?.data);
+      } catch (error) {
+        console.error("Error fetching bookings:", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
     fetchBookings();
-  }, [user]);
+  }, [url, user?._id]);
 
   const activeBookings = bookings.filter(
     (item) => item.status === "Ongoing" || item.status === "Booked"

@@ -1,6 +1,6 @@
 import React, { useContext, useEffect, useState } from "react";
 import axios from "axios";
-import { useParams, useNavigate } from "react-router";
+import { useParams } from "react-router";
 import toast from "react-hot-toast";
 import ImageSection from "../VehiclePages/ImageSection";
 import BookingDetails from "./BookingDetails";
@@ -8,29 +8,29 @@ import { UserContext } from "../../../context/context";
 import VehicleDetailText from "../VehiclePages/VehicleDetailText";
 
 const RecentBookingDetails = () => {
-  const { url, user } = useContext(UserContext);
+  const { url } = useContext(UserContext);
   const [booking, setBooking] = useState({});
   const [image, setImage] = useState("");
   const [vehicle, setVehicle] = useState(null);
   const { bookingId } = useParams(); // vehicle ID from URL params
 
-  const findRecentBooking = async () => {
-    try {
-      const res = await axios.get(`${url}/vehicles/recentBooking/${bookingId}`);
-      if (res) {
-        setBooking(res.data);
-        setVehicle(res.data?.vehicle);
-        setImage(res.data?.vehicle.images[0]);
-      }
-    } catch (err) {
-      console.error(err);
-      toast.error("Error fetching booking details");
-    }
-  };
-
   useEffect(() => {
+    const findRecentBooking = async () => {
+      try {
+        const res = await axios.get(`${url}/vehicles/recentBooking/${bookingId}`);
+        if (res) {
+          setBooking(res.data);
+          setVehicle(res.data?.vehicle);
+          setImage(res.data?.vehicle.images[0]);
+        }
+      } catch (err) {
+        console.error(err);
+        toast.error("Error fetching booking details");
+      }
+    };
+
     findRecentBooking();
-  }, [bookingId]);
+  }, [url, bookingId]);
 
   return (
     <>

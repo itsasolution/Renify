@@ -5,7 +5,6 @@ import toast from "react-hot-toast";
 import { useNavigate } from "react-router-dom";
 import ModelRed from "../../HelperModal/ModelRed";
 import UpdateForm from "./UpdateForm";
-import { motion } from "framer-motion";
 
 const ProfilePage = () => {
   const [loader, setloader] = useState(false);
