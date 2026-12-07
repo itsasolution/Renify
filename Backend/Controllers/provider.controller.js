@@ -2,13 +2,10 @@ const providerModel = require("../models/provider.model");
 const BookingModel = require("../models/bookings.model");
 
 const bcrypt = require('bcrypt');
-const jwt = require('jsonwebtoken');
+const { createToken, cookieOptions } = require("../middleware/auth");
 const bucket = require("../utils/firebase");
 
-// Function to create JWT token
-const createToken = (email) => {
-    return jwt.sign({ email: email }, process.env.SECRET_KEY, { expiresIn: '7d' });
-};
+// Shared createToken and cookieOptions imported from ../middleware/auth
 
 // Helper: strip password before sending to client
 const sanitizeUser = (userDoc) => {
@@ -33,10 +30,10 @@ const signup = async (req, res) => {
         const hashedPassword = await bcrypt.hash(password, 10);
         const userdata = await providerModel.create({ username, name, email, address, mobileNumber, password: hashedPassword });
 
-        const token = createToken(email);
-        res.cookie('token', token, { httpOnly: true, secure: true, sameSite: 'none' });
+        const token = createToken(userdata, 'provider');
+        res.cookie('token', token, cookieOptions);
 
-        res.status(201).json({ message: "Registration successful!", userdata: sanitizeUser(userdata) });
+        res.status(201).json({ message: "Registration successful!", token, userdata: sanitizeUser(userdata) });
     } catch (err) {
         res.status(500).json({ error: err.message });
     }
@@ -68,10 +65,10 @@ const login = async (req, res) => {
             return res.status(401).json({ message: 'Invalid username or password' });
         }
 
-        const token = createToken(user.email);
-        res.cookie('token', token, { httpOnly: true, secure: true, sameSite: 'none' });
+        const token = createToken(user, 'provider');
+        res.cookie('token', token, cookieOptions);
 
-        res.status(200).json({ message: 'Login successful', userdata: sanitizeUser(user) });
+        res.status(200).json({ message: 'Login successful', token, userdata: sanitizeUser(user) });
     }
     catch (error) {
         res.status(500).json({ error: error.message });
@@ -79,11 +76,15 @@ const login = async (req, res) => {
 };
 
 const myVehicles = async (req, res) => {
-    if (!req.body.uid)
+    if (req.user.role !== 'admin' && req.body.uid && req.body.uid !== req.user.id) {
+        return res.status(403).json({ message: "Access denied." });
+    }
+    const targetUid = req.user.role === 'admin' && req.body.uid ? req.body.uid : req.user.id;
+    if (!targetUid)
         return res.status(400).json({ message: "User ID Needed" });
 
     try {
-        const provider = await providerModel.findById(req.body.uid).populate("vehicles");
+        const provider = await providerModel.findById(targetUid).populate("vehicles");
         if (provider)
             res.status(200).json({ vehicles: provider.vehicles });
         else
@@ -198,6 +199,14 @@ const currentBooking = async (req, res) => {
 
         if (!booking) {
             return res.status(404).json({ message: 'No booking found for this user and vehicle' });
+        }
+
+        const isOwner =
+            booking.provider?.toString() === req.user.id ||
+            booking.user?._id?.toString() === req.user.id ||
+            req.user.role === 'admin';
+        if (!isOwner) {
+            return res.status(403).json({ message: 'Access denied. You do not own this booking.' });
         }
 
         res.status(200).json(booking);

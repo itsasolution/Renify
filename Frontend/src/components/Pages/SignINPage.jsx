@@ -7,7 +7,7 @@ import toast from "react-hot-toast";
 import CircularProgress from "@mui/material/CircularProgress";
 
 export const SignINPage = () => {
-  const { setUser, url } = useContext(UserContext);
+  const { saveSession, url } = useContext(UserContext);
 
   //  form setup
   const {
@@ -30,10 +30,8 @@ export const SignINPage = () => {
       const res = await axios.post(`${url}/user/sign-up`, userInfo);
 
       console.log(res.data);
-      if (res.data) {
-        setUser({ ...res.data.userdata });
-        localStorage.setItem("userdata", JSON.stringify(res.data.userdata));
-        // alert("Registration Successfull!");
+      if (res.data?.userdata) {
+        saveSession(res.data.userdata, res.data.token);
         toast.success("Registration Successfull");
         navigate("/");
       }

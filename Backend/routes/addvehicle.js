@@ -5,7 +5,7 @@ const providerModel = require("../models/provider.model");
 const sharp = require('sharp');
 const bucket = require("../utils/firebase");
 const vehiclesModel = require('../models/vehicles.model');
-const { verifyToken } = require('../middleware/auth');
+const { verifyToken, requireRole } = require('../middleware/auth');
 
 // Memory storage — files are processed in-memory and uploaded directly to Firebase
 const upload = multer({
@@ -14,7 +14,7 @@ const upload = multer({
 }).array('images', 10);
 
 // POST /addvehicle
-router.post('/', verifyToken, (req, res) => {
+router.post('/', verifyToken, requireRole('provider', 'admin'), (req, res) => {
     upload(req, res, async (err) => {
         if (err) {
             return res.status(400).json({ message: err.message });
@@ -24,12 +24,17 @@ router.post('/', verifyToken, (req, res) => {
             return res.status(400).json({ message: 'No files uploaded' });
         }
 
-        if (!req.body.PID) {
-            return res.status(400).json({ message: 'Provider ID (PID) is required' });
+        if (req.user.role !== 'admin' && req.body.PID && req.body.PID !== req.user.id) {
+            return res.status(403).json({ message: 'Access denied. Cannot add vehicle for another provider.' });
+        }
+
+        const providerId = req.user.role === 'admin' && req.body.PID ? req.body.PID : req.user.id;
+        if (!providerId) {
+            return res.status(400).json({ message: 'Provider ID is required' });
         }
 
         try {
-            const provider = await providerModel.findById(req.body.PID);
+            const provider = await providerModel.findById(providerId);
             if (!provider) {
                 return res.status(404).json({ message: 'Provider not found' });
             }

@@ -10,7 +10,7 @@ import CircularProgress from "@mui/material/CircularProgress";
 
 export const LoginPage = ({ who }) => {
   //  user info
-  const { setUser, url } = useContext(UserContext);
+  const { saveSession, url } = useContext(UserContext);
   const navigate = useNavigate();
 
   const [login, setLogin] = useState(who);
@@ -40,8 +40,7 @@ export const LoginPage = ({ who }) => {
       // console.log(res.data);
       if (res.data?.userdata) {
         toast.success("login Successfull!");
-        setUser({ ...res.data?.userdata });
-        localStorage.setItem("userdata", JSON.stringify(res.data.userdata));
+        saveSession(res.data.userdata, res.data.token);
         navigate(-1);
       }
     } catch (err) {
