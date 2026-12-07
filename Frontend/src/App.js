@@ -5,6 +5,7 @@ import AppRoutes from "./AppRoutes";
 import ScrollToTop from "./components/ScrollToTop";
 import { Navbar } from "./components/NavbarComponents/Navbar";
 import MobileNavMenu from "./components/NavbarComponents/MobileNavMenu";
+import ErrorBoundary from "./components/ErrorBoundary";
 import { UserContext } from "./context/context";
 
 function App() {
@@ -15,7 +16,9 @@ function App() {
       <Navbar />
       <MobileNavMenu />
       <ScrollToTop />
-      <AppRoutes user={user} />
+      <ErrorBoundary>
+        <AppRoutes user={user} />
+      </ErrorBoundary>
       <Footer />
       <Toaster />
     </div>
