@@ -64,6 +64,17 @@ const BookingDetails = ({ booking }) => {
                 {booking.status}
               </td>
             </tr>
+            {booking.paymentStatus &&
+              booking.paymentStatus !== "NotRequired" && (
+                <tr className={rowClass}>
+                  <td className={`${labelClass} ${cellClass} ${dividerClass}`}>
+                    Payment
+                  </td>
+                  <td className={`${cellClass} text-emerald-600 dark:text-emerald-400 font-semibold`}>
+                    {booking.paymentStatus}
+                  </td>
+                </tr>
+              )}
           </tbody>
         </table>
 
