@@ -1,6 +1,7 @@
 const vehiclesModel = require("../models/vehicles.model");
 const VehicleModel = require("../models/vehicles.model");
 const providerModel = require("../models/provider.model");
+const BookingModel = require("../models/bookings.model");
 const { pickAllowedFields } = require("../middleware/validators");
 const { deleteImageByUrl } = require("../utils/storage");
 
@@ -56,6 +57,35 @@ async function findvehicle(req, res) {
     }
     catch (err) {
         res.status(500).json({ error: err.message });
+    }
+}
+
+/**
+ * Returns non-PII active/upcoming booking windows and expected return time for a vehicle.
+ */
+async function getVehicleSchedule(req, res) {
+    try {
+        const now = new Date();
+        const bookings = await BookingModel.find({
+            vehicle: req.params.vid,
+            status: { $in: ['Booked', 'Ongoing'] },
+            endDate: { $gt: now },
+        })
+            .select('startDate endDate status')
+            .sort({ startDate: 1 })
+            .lean();
+
+        const currentSlot = bookings.find(
+            (slot) => new Date(slot.startDate) <= now && new Date(slot.endDate) > now
+        ) || null;
+
+        return res.status(200).json({
+            bookings,
+            isCurrentlyBooked: Boolean(currentSlot),
+            currentReturnDate: currentSlot ? currentSlot.endDate : null,
+        });
+    } catch (err) {
+        return res.status(500).json({ error: err.message });
     }
 }
 
@@ -165,5 +195,5 @@ const deleteVehicle = async (req, res) => {
 
 
 module.exports = {
-    findvehicle, filterVehicle, addReview, paginate, updateVehicle, deleteVehicle, getAllVehicles
+    findvehicle, getVehicleSchedule, filterVehicle, addReview, paginate, updateVehicle, deleteVehicle, getAllVehicles
 };

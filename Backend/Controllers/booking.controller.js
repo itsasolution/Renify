@@ -46,10 +46,6 @@ const completeRide = async (req, res) => {
         booking.status = "Completed";
         await booking.save();
 
-        // FIX: was "true" (string) — must be boolean true
-        booking.vehicle.availability = true;
-        await booking.vehicle.save();
-
         res.status(200).json(booking);
     } catch (error) {
         console.error(error);

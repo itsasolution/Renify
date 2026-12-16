@@ -176,14 +176,14 @@ const bookVehicle = async (req, res) => {
         await session.withTransaction(async () => {
             const vehicle = await vehiclesModel.findOneAndUpdate(
                 { _id: id, availability: true },
-                { $set: { availability: false } },
+                { $inc: { __v: 1 } },
                 { new: true, session }
             );
 
             if (!vehicle) {
                 const exists = await vehiclesModel.exists({ _id: id }).session(session);
                 abortError = exists
-                    ? { status: 409, message: "Vehicle Not Available" }
+                    ? { status: 409, message: "Vehicle is currently paused by the owner" }
                     : { status: 404, message: "Vehicle not found" };
                 throw new Error(abortError.message);
             }
@@ -191,6 +191,11 @@ const bookVehicle = async (req, res) => {
             const quote = calculateRentalQuote(startDate, endDate, vehicle);
             if (quote.error) {
                 abortError = { status: 400, message: quote.error };
+                throw new Error(abortError.message);
+            }
+
+            if (quote.startDate.getTime() < Date.now() - 5 * 60 * 1000) {
+                abortError = { status: 400, message: "Start date cannot be in the past." };
                 throw new Error(abortError.message);
             }
 
@@ -241,10 +246,10 @@ const bookVehicle = async (req, res) => {
 
         return res.status(201).json({ booking: createdBooking });
     } catch (err) {
-        if (err.message === "Vehicle Not Available" || err.message === "Vehicle is already booked for the selected dates") {
+        if (err.message === "Vehicle is currently paused by the owner" || err.message === "Vehicle Not Available" || err.message === "Vehicle is already booked for the selected dates") {
             return res.status(409).json({ message: err.message });
         }
-        if (err.message.includes("Rental duration") || err.message.includes("Invalid start or end date")) {
+        if (err.message.includes("Rental duration") || err.message.includes("Invalid start or end date") || err.message.includes("Start date cannot be in the past")) {
             return res.status(400).json({ message: err.message });
         }
         if (err.message === "Vehicle not found" || err.message === "User not found") {
@@ -352,7 +357,6 @@ const cancelBooking = async (req, res) => {
                 booking.vehicle,
                 {
                     $pull: { bookings: booking._id },
-                    $set: { availability: true },
                 },
                 { session }
             );
