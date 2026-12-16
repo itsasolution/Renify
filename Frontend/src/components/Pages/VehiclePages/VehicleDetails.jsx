@@ -13,6 +13,7 @@ import { CircularProgress } from "@mui/material";
 import Reviews from "./Reveiws";
 import VehicleDetailText from "./VehicleDetailText";
 import BookingDetails from "../BookingPages/BookingDetails";
+import { loadRazorpayScript } from "../../../utils/loadRazorpay";
 
 export const VehicleDetails = () => {
   const { user, url } = useContext(UserContext);
@@ -26,6 +27,7 @@ export const VehicleDetails = () => {
     currentReturnDate: null,
   });
   const [loader, setLoader] = useState(false);
+  const [paymentEnabled, setPaymentEnabled] = useState(false);
 
   const { id } = useParams();
 
@@ -58,6 +60,15 @@ export const VehicleDetails = () => {
 
     fetchSchedule();
 
+    axios
+      .get(`${url}/payment/config`)
+      .then((res) => {
+        setPaymentEnabled(Boolean(res?.data?.enabled));
+      })
+      .catch(() => {
+        setPaymentEnabled(false);
+      });
+
     // Only fetch active booking when a customer is signed in
     if (user?._id && user?.role === "user") {
       axios
@@ -79,17 +90,23 @@ export const VehicleDetails = () => {
   };
 
   // booking ride
-  const Bookeride = () => {
-    if (dateAndCost) {
-      const data = {
-        id: id, //vehicle
-        userId: user._id,
-        ...dateAndCost, // spreading dateAndCost
-        passCode: Math.floor(1000 + Math.random() * 9000),
-      };
+  const Bookeride = async () => {
+    if (!dateAndCost) {
+      toast.error("Select Date First");
+      return;
+    }
+
+    const baseBookingData = {
+      id: id,
+      userId: user._id,
+      ...dateAndCost,
+      passCode: Math.floor(1000 + Math.random() * 9000),
+    };
+
+    if (!paymentEnabled) {
       setLoader(true);
       axios
-        .post(`${url}/user/bookVehicle`, { ...data })
+        .post(`${url}/user/bookVehicle`, baseBookingData)
         .then((res) => {
           if (res.data) {
             setBooking(res.data.booking);
@@ -103,8 +120,79 @@ export const VehicleDetails = () => {
           toast.error(err.response?.data?.message || "Unable to book vehicle");
           setLoader(false);
         });
-    } else {
-      toast.error("Select Date First");
+      return;
+    }
+
+    setLoader(true);
+    try {
+      const sdkLoaded = await loadRazorpayScript();
+      if (!sdkLoaded || !window.Razorpay) {
+        toast.error("Unable to load Razorpay checkout. Please try again.");
+        setLoader(false);
+        return;
+      }
+
+      const orderRes = await axios.post(`${url}/payment/create-order`, {
+        id,
+        startDate: dateAndCost.startDate,
+        endDate: dateAndCost.endDate,
+      });
+
+      const { orderId, amount, currency, keyId } = orderRes.data;
+
+      const options = {
+        key: keyId,
+        amount,
+        currency,
+        name: "Renify",
+        description: `${vehicle?.brand || ""} ${vehicle?.model || "Vehicle Rental"}`.trim(),
+        order_id: orderId,
+        prefill: {
+          name: user?.name || "",
+          email: user?.email || "",
+          contact: user?.mobileNumber ? String(user.mobileNumber) : "",
+        },
+        handler: async (paymentResponse) => {
+          try {
+            const verifyRes = await axios.post(`${url}/payment/verify-and-book`, {
+              ...baseBookingData,
+              razorpay_order_id: paymentResponse.razorpay_order_id,
+              razorpay_payment_id: paymentResponse.razorpay_payment_id,
+              razorpay_signature: paymentResponse.razorpay_signature,
+            });
+            if (verifyRes.data?.booking) {
+              setBooking(verifyRes.data.booking);
+              fetchSchedule();
+              toast.success("Payment verified & Vehicle Booked!");
+            }
+          } catch (verifyErr) {
+            console.error(verifyErr);
+            toast.error(
+              verifyErr.response?.data?.message ||
+                "Payment verification failed. Contact support."
+            );
+          } finally {
+            setLoader(false);
+          }
+        },
+        modal: {
+          ondismiss: () => {
+            setLoader(false);
+            toast.error("Payment cancelled");
+          },
+        },
+      };
+
+      const razorpay = new window.Razorpay(options);
+      razorpay.on("payment.failed", (resp) => {
+        setLoader(false);
+        toast.error(resp?.error?.description || "Payment failed");
+      });
+      razorpay.open();
+    } catch (err) {
+      console.error(err);
+      toast.error(err.response?.data?.message || "Unable to initiate payment");
+      setLoader(false);
     }
   };
 
@@ -225,6 +313,8 @@ export const VehicleDetails = () => {
                           thickness={5}
                           size={25}
                         />
+                      ) : paymentEnabled && dateAndCost?.cost ? (
+                        `Pay ₹${dateAndCost.cost} & Book`
                       ) : (
                         "Book Ride"
                       )}

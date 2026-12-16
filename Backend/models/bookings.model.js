@@ -31,6 +31,19 @@ const BookingSchema = new mongoose.Schema({
         default: 'Booked',
         index: true,
     },
+    paymentStatus: {
+        type: String,
+        enum: ['Pending', 'Paid', 'NotRequired', 'Failed'],
+        default: 'NotRequired',
+    },
+    paymentProvider: {
+        type: String,
+        enum: ['razorpay', 'none'],
+        default: 'none',
+    },
+    razorpayOrderId: { type: String, index: true, sparse: true },
+    razorpayPaymentId: { type: String, unique: true, sparse: true },
+    paidAt: { type: Date },
 }, { timestamps: true });
 
 BookingSchema.index({ vehicle: 1, status: 1, startDate: 1, endDate: 1 });

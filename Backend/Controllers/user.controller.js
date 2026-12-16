@@ -4,7 +4,8 @@ const bcrypt = require('bcrypt');
 const { createToken, cookieOptions } = require("../middleware/auth");
 const { pickAllowedFields } = require("../middleware/validators");
 const { deleteImageByUrl } = require("../utils/storage");
-const { calculateRentalQuote } = require("../utils/pricing");
+const { executeBookingTransaction } = require("../utils/bookingService");
+const { isPaymentConfigured } = require("../utils/razorpay");
 const bucket = require("../utils/firebase");
 require("dotenv").config();
 const BookingModel = require("../models/bookings.model");
@@ -166,99 +167,26 @@ const bookVehicle = async (req, res) => {
     if (requestedUserId && requestedUserId !== req.user.id && req.user.role !== 'admin') {
         return res.status(403).json({ message: 'Access denied. Cannot book on behalf of another user.' });
     }
-    const userId = req.user.role === 'admin' && requestedUserId ? requestedUserId : req.user.id;
-    const session = await mongoose.startSession();
-
-    try {
-        let createdBooking;
-        let abortError;
-
-        await session.withTransaction(async () => {
-            const vehicle = await vehiclesModel.findOneAndUpdate(
-                { _id: id, availability: true },
-                { $inc: { __v: 1 } },
-                { new: true, session }
-            );
-
-            if (!vehicle) {
-                const exists = await vehiclesModel.exists({ _id: id }).session(session);
-                abortError = exists
-                    ? { status: 409, message: "Vehicle is currently paused by the owner" }
-                    : { status: 404, message: "Vehicle not found" };
-                throw new Error(abortError.message);
-            }
-
-            const quote = calculateRentalQuote(startDate, endDate, vehicle);
-            if (quote.error) {
-                abortError = { status: 400, message: quote.error };
-                throw new Error(abortError.message);
-            }
-
-            if (quote.startDate.getTime() < Date.now() - 5 * 60 * 1000) {
-                abortError = { status: 400, message: "Start date cannot be in the past." };
-                throw new Error(abortError.message);
-            }
-
-            const overlappingBooking = await BookingModel.exists({
-                vehicle: id,
-                status: { $in: ['Booked', 'Ongoing'] },
-                startDate: { $lt: quote.endDate },
-                endDate: { $gt: quote.startDate },
-            }).session(session);
-
-            if (overlappingBooking) {
-                abortError = { status: 409, message: "Vehicle is already booked for the selected dates" };
-                throw new Error(abortError.message);
-            }
-
-            const user = await userModel.findById(userId).session(session);
-            if (!user) {
-                abortError = { status: 404, message: "User not found" };
-                throw new Error(abortError.message);
-            }
-
-            const resolvedPassCode = passCode || Math.floor(1000 + Math.random() * 9000);
-
-            const [booking] = await BookingModel.create([{
-                user: userId,
-                vehicle: id,
-                provider: vehicle.providerId,
-                bookingDate: bookingDate || new Date(),
-                startDate: quote.startDate,
-                endDate: quote.endDate,
-                journeyTime: quote.journeyTime,
-                cost: quote.cost,
-                passCode: resolvedPassCode,
-            }], { session });
-
-            vehicle.bookings.push(booking._id);
-            await vehicle.save({ session });
-
-            user.myRides.push(booking._id);
-            await user.save({ session });
-
-            createdBooking = booking;
+    if (isPaymentConfigured()) {
+        return res.status(402).json({
+            message: 'Online payment is required. Please complete Razorpay checkout first.',
         });
-
-        if (abortError) {
-            return res.status(abortError.status).json({ message: abortError.message });
-        }
-
-        return res.status(201).json({ booking: createdBooking });
-    } catch (err) {
-        if (err.message === "Vehicle is currently paused by the owner" || err.message === "Vehicle Not Available" || err.message === "Vehicle is already booked for the selected dates") {
-            return res.status(409).json({ message: err.message });
-        }
-        if (err.message.includes("Rental duration") || err.message.includes("Invalid start or end date") || err.message.includes("Start date cannot be in the past")) {
-            return res.status(400).json({ message: err.message });
-        }
-        if (err.message === "Vehicle not found" || err.message === "User not found") {
-            return res.status(404).json({ message: err.message });
-        }
-        return res.status(500).json({ error: err.message });
-    } finally {
-        await session.endSession();
     }
+
+    const userId = req.user.role === 'admin' && requestedUserId ? requestedUserId : req.user.id;
+    const { booking, error } = await executeBookingTransaction({
+        vehicleId: id,
+        userId,
+        startDate,
+        endDate,
+        bookingDate,
+        passCode,
+    });
+
+    if (error) {
+        return res.status(error.status).json({ message: error.message });
+    }
+    return res.status(201).json({ booking });
 };
 
 const myrides = async (req, res) => {
