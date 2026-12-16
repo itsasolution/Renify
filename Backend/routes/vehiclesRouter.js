@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 
-const { findvehicle, addReview, paginate, filterVehicle, updateVehicle, deleteVehicle, getAllVehicles } = require("../Controllers/vehicle.controller");
+const { findvehicle, getVehicleSchedule, addReview, paginate, filterVehicle, updateVehicle, deleteVehicle, getAllVehicles } = require("../Controllers/vehicle.controller");
 const { recentBooking } = require('../Controllers/booking.controller');
 const { verifyToken } = require('../middleware/auth');
 const { validateReview, validateVehicleUpdate } = require('../middleware/validators');
@@ -10,6 +10,7 @@ const { validateReview, validateVehicleUpdate } = require('../middleware/validat
 router.get("/", paginate, filterVehicle);
 router.get("/getAllVehicles", getAllVehicles);
 router.get("/findvehicle/:vid", findvehicle);
+router.get("/:vid/schedule", getVehicleSchedule);
 
 // --- Protected routes ---
 router.get("/recentBooking/:bookingId", verifyToken, recentBooking);

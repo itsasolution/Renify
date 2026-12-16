@@ -248,12 +248,6 @@ const updateBookingStatus = async (req, res) => {
             return res.status(404).json({ message: 'Booking not found' });
         }
 
-        if (booking.vehicle) {
-            await vehiclesModel.findByIdAndUpdate(booking.vehicle._id, {
-                availability: status === 'Completed',
-            });
-        }
-
         return res.status(200).json(booking);
     } catch (err) {
         return res.status(500).json({ error: err.message });

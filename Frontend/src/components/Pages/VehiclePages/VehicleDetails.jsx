@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useState } from "react";
+import React, { useCallback, useContext, useEffect, useState } from "react";
 import axios from "axios";
 import { useParams } from "react-router";
 import toast from "react-hot-toast";
@@ -20,9 +20,27 @@ export const VehicleDetails = () => {
   const [booking, setBooking] = useState({});
   const [image, setImage] = useState("");
   const [vehicle, setVehicle] = useState();
+  const [schedule, setSchedule] = useState({
+    bookings: [],
+    isCurrentlyBooked: false,
+    currentReturnDate: null,
+  });
   const [loader, setLoader] = useState(false);
 
   const { id } = useParams();
+
+  const fetchSchedule = useCallback(() => {
+    axios
+      .get(`${url}/vehicles/${id}/schedule`)
+      .then((res) => {
+        if (res?.data) {
+          setSchedule(res.data);
+        }
+      })
+      .catch((err) => {
+        console.error("Failed to fetch vehicle schedule:", err);
+      });
+  }, [url, id]);
 
   useEffect(() => {
     axios
@@ -30,13 +48,15 @@ export const VehicleDetails = () => {
       .then((res) => {
         if (res) {
           setVehicle(res.data);
-          setImage(res.data.images[0]);
+          setImage(res.data.images?.[0]);
         }
       })
       .catch((err) => {
         console.log(err);
         toast.error(err?.response?.data);
       });
+
+    fetchSchedule();
 
     // Only fetch active booking when a customer is signed in
     if (user?._id && user?.role === "user") {
@@ -49,7 +69,7 @@ export const VehicleDetails = () => {
           console.error(err);
         });
     }
-  }, [id, url, user?._id, user?.role]);
+  }, [id, url, user?._id, user?.role, fetchSchedule]);
 
   const [dateAndCost, setDateAndCost] = useState(undefined);
 
@@ -73,6 +93,7 @@ export const VehicleDetails = () => {
         .then((res) => {
           if (res.data) {
             setBooking(res.data.booking);
+            fetchSchedule();
             toast.success("Vehicle Booked");
           }
           setLoader(false);
@@ -95,6 +116,7 @@ export const VehicleDetails = () => {
       .then((res) => {
         if (res) {
           setBooking({});
+          fetchSchedule();
           toast.success("Cancelled");
         }
         setLoader(false);
@@ -115,9 +137,33 @@ export const VehicleDetails = () => {
         <div className="md:p-4 p-2  dark:bg-slate-900 bg-white/75 shadow hover:shadow-md duration-200  rounded-xl ">
           <VehicleDetailText vehicle={vehicle} />
 
+          {vehicle?.availability === false ? (
+            <div className="my-3 rounded-lg border border-rose-300 bg-rose-50 dark:bg-rose-950/30 dark:border-rose-800 px-4 py-2.5 text-sm text-rose-700 dark:text-rose-300 text-center font-medium">
+              This vehicle listing is currently paused by the owner.
+            </div>
+          ) : schedule.isCurrentlyBooked && schedule.currentReturnDate ? (
+            <div className="my-3 rounded-lg border border-amber-300 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-700 px-4 py-2.5 text-sm text-amber-800 dark:text-amber-200 text-center">
+              <strong>Currently Booked / Out on Ride</strong> — Expected back by{" "}
+              <span className="font-semibold">
+                {new Date(schedule.currentReturnDate).toLocaleString(undefined, {
+                  month: "short",
+                  day: "numeric",
+                  hour: "2-digit",
+                  minute: "2-digit",
+                  hour12: true,
+                })}
+              </span>
+              . You can reserve an available slot after that below.
+            </div>
+          ) : null}
+
           {/* DateTime Scheduler */}
           {!booking?.startDate ? (
-            <DateTimePicker getDate={getDate} vehicle={vehicle} />
+            <DateTimePicker
+              getDate={getDate}
+              vehicle={vehicle}
+              bookedSlots={schedule.bookings}
+            />
           ) : (
             <>
               {booking.status === "Ongoing" ? (
